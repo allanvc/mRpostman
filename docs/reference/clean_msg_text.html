@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mRpostman</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,7 +44,7 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">clean_msg_text</span><span class="op">(</span><span class="va">msg_list</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">clean_msg_text</span><span class="op">(</span><span class="va">msg_list</span>, encoding <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -56,10 +56,33 @@
 of the messages fetched with <a href="#method-fetch_body"><code>ImapCon$fetch_body()</code></a> or
 <a href="#method-fetch_text"><code>ImapCon$fetch_text()</code></a>.</p></dd>
 
+
+<dt id="arg-encoding">encoding<a class="anchor" aria-label="anchor" href="#arg-encoding"></a></dt>
+<dd><p><code>NULL</code> (default) or the transfer encoding of the
+text, when the fetched content does not carry its own
+<code>Content-Transfer-Encoding</code> header: <code>"quoted-printable"</code>,
+<code>"base64"</code>, or one of <code>"7bit"</code>, <code>"8bit"</code> and
+<code>"binary"</code> for text that is not encoded. It applies to every
+element of <code>msg_list</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>list</code> containing the decoded messages if applicable.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>The transfer encoding is taken, in this order, from the
+  <code>encoding</code> argument, from the <code>Content-Transfer-Encoding</code>
+  header of the text part when the fetched content includes it, and from
+  the text itself. The last case is a guess: a body fetched with
+  <code>fetch_text()</code> or with <code>fetch_body(mime_level = 1)</code> carries no
+  MIME headers, and ordinary text such as <code>"k=20 and n=41"</code> is also
+  valid quoted-printable. Such text is decoded only when it shows clear
+  signs of the encoding (see <code><a href="decode_mime_text.html">decode_mime_text</a></code>).
+  <code>ImapCon$message_text()</code> avoids the guess: it reads the structure
+  of each message on the server, fetches the text part, and decodes it
+  with the encoding and the character set the message declares.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

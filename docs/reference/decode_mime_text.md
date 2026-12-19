@@ -5,7 +5,7 @@ Decode RFC 2047 quoted-printable and base64 MIME encoded text
 ## Usage
 
 ``` r
-decode_mime_text(string, charset = NULL)
+decode_mime_text(string, charset = NULL, encoding = NULL)
 ```
 
 ## Arguments
@@ -20,9 +20,28 @@ decode_mime_text(string, charset = NULL)
     `Content-Type`. When supplied it is honored (via `apply_charset()`)
     instead of the legacy heuristic detection.
 
+  - encoding:
+    
+    `NULL` (default) or the transfer encoding of the text, when it is
+    known: `"quoted-printable"`, `"base64"`, or one of `"7bit"`,
+    `"8bit"` and `"binary"` for text that is not encoded. With `NULL`
+    the encoding is guessed, and quoted-printable is only assumed when
+    the text shows clear signs of it (see Details).
+
 ## Value
 
 A decoded `character` vector if applicable.
+
+## Details
+
+Text does not say which transfer encoding it is in, and ordinary text
+can look like quoted-printable: in `"k=20 and n=41"` both `=20` and
+`=41` are valid escapes. When `encoding` is `NULL`, the text is
+therefore decoded as quoted-printable only if every `=` in it opens an
+escape (two upper-case hexadecimal digits) or a soft line break, and at
+least one of them could hardly be anything else: a soft line break, an
+encoded equals sign (`=3D`), or an encoded non-ASCII byte (`=80` to
+`=FF`). Pass `encoding` whenever the message says what it is.
 
 ## Note
 

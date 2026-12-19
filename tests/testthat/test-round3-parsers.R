@@ -38,3 +38,18 @@ test_that("parse_list_extended() returns folder attributes", {
   expect_identical(x$subscribed, c(TRUE, FALSE, FALSE))
   expect_identical(x$special_use, c(NA, NA, "\\Sent"))
 })
+
+test_that("the default metadata attributes leave out what the server does not offer", {
+  ext <- c(PREVIEW = "PREVIEW", SAVEDATE = "SAVEDATE", MODSEQ = "CONDSTORE")
+  all <- metadata_options()
+  f <- mRpostman:::default_metadata_attributes
+  # a server with CONDSTORE only (Gmail): PREVIEW and SAVEDATE are dropped
+  got <- f(all, ext, c("IMAP4REV1", "CONDSTORE"))
+  expect_false(any(c("PREVIEW", "SAVEDATE") %in% got))
+  expect_true("MODSEQ" %in% got)
+  expect_identical(setdiff(all, got), c("PREVIEW", "SAVEDATE"))
+  # a server with all three keeps everything
+  expect_identical(f(all, ext, c("PREVIEW", "SAVEDATE", "CONDSTORE")), all)
+  # none of the extensions: only the base attributes remain
+  expect_identical(f(all, ext, "IMAP4REV1"), setdiff(all, names(ext)))
+})

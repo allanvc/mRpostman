@@ -21,14 +21,6 @@ test_that("parse_esearch_all only reads ALL from an untagged ESEARCH line", {
   expect_identical(mRpostman:::parse_esearch_all(both), c(2L, 4L))
 })
 
-test_that("fix_search_stripping is a no-op when the mismatch is at the end", {
-  clean <- c(1L, 5L, 9L)
-  expect_identical(mRpostman:::fix_search_stripping(clean), clean)
-  # unsortable tail: nothing to the right to infer from - must not error
-  tail_mismatch <- c(5L, 3L)
-  expect_identical(mRpostman:::fix_search_stripping(tail_mismatch), tail_mismatch)
-})
-
 test_that("find_no_reply sees tagged and untagged NO lines, ignores greetings", {
   ok <- "* OK Gimap ready\r\nA7 OK STORE completed\r\n"
   expect_identical(mRpostman:::find_no_reply(ok), NA_character_)

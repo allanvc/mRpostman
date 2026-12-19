@@ -368,6 +368,8 @@ Other attachments: `extract_attachments()`, `list_attachments()`
 
   - [`ImapCon$fetch_bodystructure()`](#method-ImapCon-fetch_bodystructure)
 
+  - [`ImapCon$message_text()`](#method-ImapCon-message_text)
+
   - [`ImapCon$fetch_text()`](#method-ImapCon-fetch_text)
 
   - [`ImapCon$copy_msg()`](#method-ImapCon-copy_msg)
@@ -496,7 +498,10 @@ Configure and create a new IMAP connection.
   - `retries`:
     
     Connection-level default for the `retries` argument of the methods;
-    each call can still override it. Default is `1`.
+    each call can still override it. Default is `1`. Commands whose
+    repetition would repeat their effect (`COPY`, `MOVE`, `APPEND`, and
+    the creation, deletion and renaming of folders) are only sent again
+    when the failure happened before the command reached the server.
 
   - `...`:
     
@@ -709,9 +714,22 @@ A `logical`.
 
 ### `ImapCon$disconnect()`
 
+Close the connection: the libcurl handle and its connection pool are
+released, the folder selection is forgotten, and the stored credentials
+are dropped. The object cannot be used for further commands; create a
+new one with `configure_imap()`.
+
 #### Usage
 
     ImapCon$disconnect()
+
+#### Returns
+
+`TRUE`, invisibly.
+
+#### Examples
+
+    con$disconnect()
 
 -----
 
@@ -721,10 +739,12 @@ Wait for new messages and other mailbox events (IMAP `IDLE`, RFC 2177).
 A second, dedicated connection is opened on a raw TLS socket (the main
 connection stays free), the folder is selected there, and the server's
 unsolicited notifications (`EXISTS`, `EXPUNGE`, `FETCH` flag changes,
-`RECENT`) are collected until `timeout` seconds elapse or `callback`
-returns `FALSE`. Requires the server `IDLE` capability. TLS is used as
-on the main connection: an `imaps://` URL, or `use_ssl = TRUE` on an
-`imap://` URL (`STARTTLS`).
+`RECENT`) are collected until `timeout` seconds elapse, an event of one
+of the `stop_on` types arrives, or `callback` returns `FALSE`. With
+neither `stop_on` nor `callback`, the call always waits the whole
+`timeout` and returns what it collected. Requires the server `IDLE`
+capability. TLS is used as on the main connection: an `imaps://` URL, or
+`use_ssl = TRUE` on an `imap://` URL (`STARTTLS`).
 
 #### Usage
 
@@ -733,7 +753,8 @@ on the main connection: an `imaps://` URL, or `use_ssl = TRUE` on an
       callback = NULL,
       folder = NULL,
       renew = 25 * 60,
-      compress = FALSE
+      compress = FALSE,
+      stop_on = NULL
     )
 
 #### Arguments
@@ -764,6 +785,13 @@ on the main connection: an `imaps://` URL, or `use_ssl = TRUE` on an
     `COMPRESS DEFLATE` (RFC 4978; requires that server capability).
     Default is `FALSE`.
 
+  - `stop_on`:
+    
+    `NULL` (default) or a character vector with the event types that end
+    the wait as soon as one of them arrives, among `"EXISTS"` (a message
+    arrived), `"EXPUNGE"`, `"FETCH"` and `"RECENT"`. Use `stop_on =
+    "EXISTS"` to return when new mail arrives.
+
 #### Returns
 
 A `data.frame` with one row per event: `type` (`"EXISTS"`, `"EXPUNGE"`,
@@ -773,9 +801,11 @@ reported), and `detail`.
 #### Examples
 
     con$select_folder("INBOX")
-    # block until something arrives (or 10 minutes pass), then fetch it
-    ev <- con$idle(timeout = 600, callback = function(ev) !any(ev$type == "EXISTS"))
+    # return as soon as a message arrives (or after 10 minutes), then fetch it
+    ev <- con$idle(timeout = 600, stop_on = "EXISTS")
     if (any(ev$type == "EXISTS")) con$fetch_envelope(max(ev$id[ev$type == "EXISTS"]))
+    # the same with a callback, which can apply any rule to the events
+    ev <- con$idle(timeout = 600, callback = function(ev) !any(ev$type == "EXISTS"))
 
 -----
 
@@ -3321,9 +3351,8 @@ Execute a custom search
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `save`:
@@ -3411,9 +3440,8 @@ Search by size (LARGER)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -3484,9 +3512,8 @@ Search by size (SMALLER)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -3559,9 +3586,8 @@ Search by internal date (BEFORE)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -3635,9 +3661,8 @@ Search by internal date (SINCE)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -3711,9 +3736,8 @@ Search by internal date (ON)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -3794,9 +3818,8 @@ Search by internal date (Period)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -3872,9 +3895,8 @@ Search by origination date (RFC 2822 Header - SENT BEFORE)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -3947,9 +3969,8 @@ Search by origination date (RFC 2822 Header - SENT SINCE)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -4022,9 +4043,8 @@ Search by origination date (RFC 2822 Header - SENT ON)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -4105,9 +4125,8 @@ Search by origination date (RFC 2822 Header - SENT Period)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -4175,9 +4194,8 @@ Search by flag(s)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -4250,9 +4268,8 @@ Search WITHIN a specific time (OLDER)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -4324,9 +4341,8 @@ Search WITHIN a specific time (YOUNGER)
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -4404,9 +4420,8 @@ Search by string or expression
     capability, it can be used to optimize search results. It will
     condense the results: instead of writing down the whole sequences of
     messages' ids, such as `{1 2 3 4 5}`, it will be presented as
-    `{1:5}`, which decreases transmission costs. This argument can be
-    used along with `buffersize` to avoid results stripping. Check if
-    your IMAP server supports `ESEARCH` with
+    `{1:5}`, which decreases transmission costs. Check if your IMAP
+    server supports `ESEARCH` with
     [`ImapCon$list_server_capabilities()`](#method-list_server_capabilities).
 
   - `retries`:
@@ -4837,6 +4852,79 @@ A `data.frame` with one row per MIME part of each message.
     con$select_folder(folder = "INBOX")
     parts <- con$fetch_bodystructure(msg_id = 1:10)
     parts[parts$is_attachment, ]
+
+-----
+
+### `ImapCon$message_text()`
+
+Fetch the readable text of messages, decoded. For each message the MIME
+structure reported by the server (`BODYSTRUCTURE`) says which part holds
+the text, in which transfer encoding, and in which character set. Only
+that part is fetched (`BODY.PEEK[<part>]`, so the messages are not
+marked as read) and it is decoded as declared: nothing about the
+encoding is guessed from the text, and attachments are never downloaded.
+This is the recommended way to obtain message text for analysis.
+`fetch_text()` followed by `clean_msg_text()` works on the raw body
+instead and has to infer the encoding when the body carries no MIME
+headers.
+
+#### Usage
+
+    ImapCon$message_text(
+      msg_id,
+      use_uid = NULL,
+      prefer = "plain",
+      strip_html = TRUE,
+      retries = NULL
+    )
+
+#### Arguments
+
+  - `msg_id`:
+    
+    A `numeric vector` containing one or more message ids, or the `"$"`
+    reference of a saved search.
+
+  - `use_uid`:
+    
+    Default is the connection-level setting of `configure_imap()`
+    (`TRUE` since 3.0.0). If `TRUE`, the command is performed with UIDs
+    and the first column is `uid`.
+
+  - `prefer`:
+    
+    Which text part to take when a message offers both: `"plain"`
+    (default) or `"html"`. The other one is used when the preferred one
+    is absent.
+
+  - `strip_html`:
+    
+    If `TRUE` (default), an HTML part is reduced to its readable text.
+    If `FALSE`, the decoded markup is returned.
+
+  - `retries`:
+    
+    Number of attempts to connect and execute the command. Default is
+    `1`.
+
+#### Returns
+
+A `data.frame` with one row per message: the id (`uid` or `id`), the
+section number of the part that was used (`part`), its `type`
+(`"text/plain"` or `"text/html"`), the declared `charset` and transfer
+`encoding`, and the `text` as a UTF-8 string with LF line endings. A
+message without a text part (for example, one that is only an
+attachment) has `NA` in these columns, which distinguishes it from a
+message whose text is empty.
+
+#### Examples
+
+    con$select_folder(folder = "INBOX")
+    ids <- con$search_since(date_char = "01-Jan-2026")
+    txt <- con$message_text(ids)
+    txt$text[1]
+    # the HTML alternative, as markup
+    con$message_text(ids, prefer = "html", strip_html = FALSE)
 
 -----
 
@@ -6097,14 +6185,24 @@ if (con$has_capability("ESEARCH")) ids <- con$search_since("01-Jan-2020", esearc
 } # }
 
 ## ------------------------------------------------
+## Method `ImapCon$disconnect()`
+## ------------------------------------------------
+
+if (FALSE) { # \dontrun{
+con$disconnect()
+} # }
+
+## ------------------------------------------------
 ## Method `ImapCon$idle()`
 ## ------------------------------------------------
 
 if (FALSE) { # \dontrun{
 con$select_folder("INBOX")
-# block until something arrives (or 10 minutes pass), then fetch it
-ev <- con$idle(timeout = 600, callback = function(ev) !any(ev$type == "EXISTS"))
+# return as soon as a message arrives (or after 10 minutes), then fetch it
+ev <- con$idle(timeout = 600, stop_on = "EXISTS")
 if (any(ev$type == "EXISTS")) con$fetch_envelope(max(ev$id[ev$type == "EXISTS"]))
+# the same with a callback, which can apply any rule to the events
+ev <- con$idle(timeout = 600, callback = function(ev) !any(ev$type == "EXISTS"))
 } # }
 
 ## ------------------------------------------------
@@ -6830,6 +6928,19 @@ if (FALSE) { # \dontrun{
 con$select_folder(folder = "INBOX")
 parts <- con$fetch_bodystructure(msg_id = 1:10)
 parts[parts$is_attachment, ]
+} # }
+
+## ------------------------------------------------
+## Method `ImapCon$message_text()`
+## ------------------------------------------------
+
+if (FALSE) { # \dontrun{
+con$select_folder(folder = "INBOX")
+ids <- con$search_since(date_char = "01-Jan-2026")
+txt <- con$message_text(ids)
+txt$text[1]
+# the HTML alternative, as markup
+con$message_text(ids, prefer = "html", strip_html = FALSE)
 } # }
 
 ## ------------------------------------------------

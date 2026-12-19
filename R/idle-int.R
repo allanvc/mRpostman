@@ -5,11 +5,23 @@
 #' and issues \code{IDLE} (RFC 2177). The main libcurl connection is left
 #' free, so the caller can fetch what the events announce.
 #' @noRd
-idle_int <- function(self, auth, timeout, callback, folder, renew, compress = FALSE) {
+idle_int <- function(self, auth, timeout, callback, folder, renew, compress = FALSE,
+                     stop_on = NULL) {
   assertthat::assert_that(is.numeric(timeout), length(timeout) == 1, timeout > 0,
                           msg='"timeout" must be a positive number of seconds.')
   assertthat::assert_that(is.null(callback) || is.function(callback),
                           msg='"callback" must be NULL or a function of one argument.')
+  idle_event_types <- c("EXISTS", "RECENT", "EXPUNGE", "FETCH")
+  assertthat::assert_that(
+    is.null(stop_on) || (is.character(stop_on) && length(stop_on) >= 1 &&
+                           all(toupper(stop_on) %in% idle_event_types)),
+    msg = paste0('"stop_on" must be NULL or a character vector with event types among: ',
+                 paste(idle_event_types, collapse = ", "), "."))
+  if (!is.null(stop_on)) {
+    stop_on <- toupper(stop_on)
+    # UIDFETCH is how a UIDONLY session (RFC 9586) reports FETCH
+    if ("FETCH" %in% stop_on) stop_on <- c(stop_on, "UIDFETCH")
+  }
   if (is.null(folder)) {
     assertthat::assert_that(!is.na(self$con_params$folder),
                             msg='No folder previously selected. Provide "folder" or select one first.')
@@ -23,7 +35,8 @@ idle_int <- function(self, auth, timeout, callback, folder, renew, compress = FA
                             timeout_ms = max(30000, self$con_params$timeout_ms))
   on.exit(raw_session_close(sess), add = TRUE)
   raw_select(sess, folder)
-  events <- raw_idle(sess, timeout = timeout, callback = callback, renew = renew)
+  events <- raw_idle(sess, timeout = timeout, callback = callback, renew = renew,
+                     stop_on = stop_on)
   # the main connection learns about new messages only with its next command:
   # a NOOP brings its view of the folder up to date before the caller fetches
   if (!is.null(self$con_handle) && !is.na(self$con_params$folder)) {

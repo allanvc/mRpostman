@@ -5,7 +5,7 @@ Extract text from MIME level
 ## Usage
 
 ``` r
-clean_msg_text(msg_list)
+clean_msg_text(msg_list, encoding = NULL)
 ```
 
 ## Arguments
@@ -16,9 +16,30 @@ clean_msg_text(msg_list)
     messages fetched with [`ImapCon$fetch_body()`](#method-fetch_body)
     or [`ImapCon$fetch_text()`](#method-fetch_text).
 
+  - encoding:
+    
+    `NULL` (default) or the transfer encoding of the text, when the
+    fetched content does not carry its own `Content-Transfer-Encoding`
+    header: `"quoted-printable"`, `"base64"`, or one of `"7bit"`,
+    `"8bit"` and `"binary"` for text that is not encoded. It applies to
+    every element of `msg_list`.
+
 ## Value
 
 A `list` containing the decoded messages if applicable.
+
+## Details
+
+The transfer encoding is taken, in this order, from the `encoding`
+argument, from the `Content-Transfer-Encoding` header of the text part
+when the fetched content includes it, and from the text itself. The last
+case is a guess: a body fetched with `fetch_text()` or with
+`fetch_body(mime_level = 1)` carries no MIME headers, and ordinary text
+such as `"k=20 and n=41"` is also valid quoted-printable. Such text is
+decoded only when it shows clear signs of the encoding (see
+`decode_mime_text`). `ImapCon$message_text()` avoids the guess: it reads
+the structure of each message on the server, fetches the text part, and
+decodes it with the encoding and the character set the message declares.
 
 ## References
 

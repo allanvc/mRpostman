@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mRpostman</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -81,7 +81,7 @@
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"httr2"</span>, <span class="st">"jsonlite"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><strong>IMPORTANT — libcurl version.</strong> The libcurl feature that transmits the bearer token is only reliable on libcurl &gt;= 7.65.0 (released 2019-05-22). Check the version the <code>curl</code> R package is linked against:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">curl</span><span class="fu">::</span><span class="fu"><a href="https://jeroen.r-universe.dev/curl/reference/curl_options.html" class="external-link">curl_version</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">version</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu">curl</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/curl/man/curl_options.html" class="external-link">curl_version</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">version</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "8.14.1"</span></span></code></pre>
 <p>If it is older, update libcurl (and reinstall <code>curl</code>) before continuing, otherwise you may get a <code>SASL</code> error during authentication.</p>
 <p>The whole process is:</p>
@@ -137,7 +137,7 @@
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true"></a>  <span class="dt">"client_secret"</span><span class="fu">:</span><span class="st">"GOCSPX-XXXX"</span><span class="fu">,</span><span class="dt">"redirect_uris"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"http://localhost"</span><span class="ot">]</span><span class="fu">}}</span></span></code></pre></div>
 <p>Read the client id and secret from it in R:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cred</span> <span class="op">&lt;-</span> <span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://jeroen.r-universe.dev/jsonlite/reference/fromJSON.html" class="external-link">fromJSON</a></span><span class="op">(</span><span class="st">"path/to/client_secret_XXXX.json"</span><span class="op">)</span><span class="op">$</span><span class="va">installed</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">cred</span> <span class="op">&lt;-</span> <span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">fromJSON</a></span><span class="op">(</span><span class="st">"path/to/client_secret_XXXX.json"</span><span class="op">)</span><span class="op">$</span><span class="va">installed</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="step-4---obtain-an-access-token">Step 4 - Obtain an access token<a class="anchor" aria-label="anchor" href="#step-4---obtain-an-access-token"></a>

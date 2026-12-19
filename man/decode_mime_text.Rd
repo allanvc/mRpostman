@@ -4,7 +4,7 @@
 \alias{decode_mime_text}
 \title{Decode RFC 2047 quoted-printable and base64 MIME encoded text}
 \usage{
-decode_mime_text(string, charset = NULL)
+decode_mime_text(string, charset = NULL, encoding = NULL)
 }
 \arguments{
 \item{string}{A \code{character} vector containing a string to be decoded.}
@@ -12,12 +12,30 @@ decode_mime_text(string, charset = NULL)
 \item{charset}{A \code{character} string with the charset declared in the
 MIME \code{Content-Type}. When supplied it is honored (via
 \code{apply_charset()}) instead of the legacy heuristic detection.}
+
+\item{encoding}{\code{NULL} (default) or the transfer encoding of the
+text, when it is known: \code{"quoted-printable"}, \code{"base64"}, or
+one of \code{"7bit"}, \code{"8bit"} and \code{"binary"} for text that
+is not encoded. With \code{NULL} the encoding is guessed, and
+quoted-printable is only assumed when the text shows clear signs of it
+(see Details).}
 }
 \value{
 A decoded \code{character} vector if applicable.
 }
 \description{
 Decode RFC 2047 quoted-printable and base64 MIME encoded text
+}
+\details{
+Text does not say which transfer encoding it is in, and ordinary
+  text can look like quoted-printable: in \code{"k=20 and n=41"} both
+  \code{=20} and \code{=41} are valid escapes. When \code{encoding} is
+  \code{NULL}, the text is therefore decoded as quoted-printable only if
+  every \code{=} in it opens an escape (two upper-case hexadecimal
+  digits) or a soft line break, and at least one of them could hardly be
+  anything else: a soft line break, an encoded equals sign (\code{=3D}),
+  or an encoded non-ASCII byte (\code{=80} to \code{=FF}). Pass
+  \code{encoding} whenever the message says what it is.
 }
 \note{
 The RFC 2047 (Moore, 1996) presents an encoded-word syntax to be used by e-mail

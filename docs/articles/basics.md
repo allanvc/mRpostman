@@ -425,16 +425,18 @@ from the search. This allows users to chain fetch operations together
 with search one. You can also **NEGATE** all search expressions by
 setting `negate = TRUE`.
 
-If your server supports **ESEARCH**, we recommend you to use it. It will
-prevent your results from being truncated when there are too many
-message ids and you didn’t set a high `buffersize` in
-`configure_imap()`[¹](#fn1). With “ESEARCH”, the results will be
-condensed to groups of sequences similar to what does. For instance, if
-your search returns 10000 results, it is better to have condensed groups
-such as `1:10, 12, 23:27, ...` instead of a sequence of
-`1, 2, 3, 4, 5, 6, ..., 10, 12, 23, 24, 25, ...`. If you can’t use
-ESEARCH, or if your results are being truncated even with ESEARCH, you
-can try to increase your buffersize in `configure_imap()` to avoid this.
+If your server supports **ESEARCH**, we recommend you to use it, because
+the response is shorter. With “ESEARCH”, the results will be condensed
+to groups of sequences similar to what does. For instance, if your
+search returns 10000 results, it is better to have condensed groups such
+as `1:10, 12, 23:27, ...` instead of a sequence of `1, 2, 3, 4, 5, 6,
+..., 10, 12, 23, 24, 25, ...`. A `SEARCH` that matches many thousands of
+messages is answered in one very long line, which libcurl does not
+accept (versions before 8.7 silently discard part of it, later versions
+fail). Since 3.1.0 the package detects both cases and repeats the search
+in a form whose reply fits, the condensed ESEARCH form when the server
+offers it and ranges of ids otherwise, so the result is complete with or
+without `esearch = TRUE`.
 
 ### 4.1) Search by date
 
@@ -465,7 +467,7 @@ res
 ```
 
 You can use the “UID” (unique identifier) instead of the message
-sequence number [²](#fn2), and one or more flags as an additional filter
+sequence number [¹](#fn1), and one or more flags as an additional filter
 to your search. In fact, you can use this in almost every search method
 of this package.
 
@@ -849,6 +851,38 @@ idea to keep a “high” `timeout_ms`.
 con$search_since(date_char = "15-Aug-2019") %>%
   con$fetch_text(write_to_disk = TRUE, keep_in_mem = FALSE)
 ```
+
+### 6.3.1) The decoded text of each message
+
+`fetch_text()` returns the raw body, in the transfer encoding and the
+character set of the message, and for a message with attachments the
+body holds every part. When what you need is the readable text, use
+`message_text()`. It asks the server for the structure of each message
+(`BODYSTRUCTURE`), fetches only the part that holds the text, and
+decodes it as the message declares:
+
+``` r
+txt <- con$search_since(date_char = "15-Aug-2019") %>%
+  con$message_text()
+
+txt$text[1]
+```
+
+The result is a `data.frame` with one row per message: the id, the
+section number and type of the part that was used, its declared charset
+and transfer encoding, and the text as a UTF-8 string. A message without
+a text part (one that is only an attachment, for instance) has `NA` in
+these columns. `prefer = "html"` takes the HTML alternative when there
+is one, and `strip_html = FALSE` returns its markup instead of its
+readable text.
+
+`clean_msg_text()` decodes the output of `fetch_text()` and
+`fetch_body()`. When that output does not include the MIME headers of
+the text part, the transfer encoding is not known, and you can state it
+with the `encoding` argument (for example `encoding =
+"quoted-printable"`); without it, quoted-printable is assumed only on
+clear signs of it, so that ordinary text such as `k=20` is left as it
+is.
 
 ### 6.4) Fetch metadata
 
@@ -1337,10 +1371,7 @@ Stenberg, D. *Libcurl - The Multiprotocol File Transfer Library*,
 
 -----
 
-1.  This is a known bug of the libcurl library. Please, refer to this
-    [LINK](https://curl.se/docs/knownbugs.html#IMAP_SEARCH_ALL_truncated_respon)
-
-2.  A message sequence number is a message’s relative position to the
+1.  A message sequence number is a message’s relative position to the
     oldest message in a mail folder. It may change after deleting or
     moving messages. If a message is deleted, sequence numbers are
     reordered to fill the gap. If `use_uid = TRUE`, the command will be

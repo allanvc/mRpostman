@@ -217,14 +217,24 @@ if (con$has_capability("ESEARCH")) ids <- con$search_since("01-Jan-2020", esearc
 }
 
 ## ------------------------------------------------
+## Method `ImapCon$disconnect()`
+## ------------------------------------------------
+
+\dontrun{
+con$disconnect()
+}
+
+## ------------------------------------------------
 ## Method `ImapCon$idle()`
 ## ------------------------------------------------
 
 \dontrun{
 con$select_folder("INBOX")
-# block until something arrives (or 10 minutes pass), then fetch it
-ev <- con$idle(timeout = 600, callback = function(ev) !any(ev$type == "EXISTS"))
+# return as soon as a message arrives (or after 10 minutes), then fetch it
+ev <- con$idle(timeout = 600, stop_on = "EXISTS")
 if (any(ev$type == "EXISTS")) con$fetch_envelope(max(ev$id[ev$type == "EXISTS"]))
+# the same with a callback, which can apply any rule to the events
+ev <- con$idle(timeout = 600, callback = function(ev) !any(ev$type == "EXISTS"))
 }
 
 ## ------------------------------------------------
@@ -953,6 +963,19 @@ parts[parts$is_attachment, ]
 }
 
 ## ------------------------------------------------
+## Method `ImapCon$message_text()`
+## ------------------------------------------------
+
+\dontrun{
+con$select_folder(folder = "INBOX")
+ids <- con$search_since(date_char = "01-Jan-2026")
+txt <- con$message_text(ids)
+txt$text[1]
+# the HTML alternative, as markup
+con$message_text(ids, prefer = "html", strip_html = FALSE)
+}
+
+## ------------------------------------------------
 ## Method `ImapCon$fetch_text()`
 ## ------------------------------------------------
 
@@ -1325,6 +1348,7 @@ Other attachments:
     \item \href{#method-ImapCon-fetch_preview}{\code{ImapCon$fetch_preview()}}
     \item \href{#method-ImapCon-fetch_envelope}{\code{ImapCon$fetch_envelope()}}
     \item \href{#method-ImapCon-fetch_bodystructure}{\code{ImapCon$fetch_bodystructure()}}
+    \item \href{#method-ImapCon-message_text}{\code{ImapCon$message_text()}}
     \item \href{#method-ImapCon-fetch_text}{\code{ImapCon$fetch_text()}}
     \item \href{#method-ImapCon-copy_msg}{\code{ImapCon$copy_msg()}}
     \item \href{#method-ImapCon-move_msg}{\code{ImapCon$move_msg()}}
@@ -1405,7 +1429,10 @@ numbers renumber on expunge).}
 the methods; each call can still override it. Default is \code{FALSE}.}
       \item{\code{retries}}{Connection-level default for the \code{retries}
 argument of the methods; each call can still override it. Default
-is \code{1}.}
+is \code{1}. Commands whose repetition would repeat their effect
+(\code{COPY}, \code{MOVE}, \code{APPEND}, and the creation,
+deletion and renaming of folders) are only sent again when the
+failure happened before the command reached the server.}
       \item{\code{...}}{Further curl parameters (see \code{curl::curl_options}) that
 can be used with the IMAP protocol. Only for advanced users.}
     }
@@ -1648,9 +1675,22 @@ Default is \code{1}.}
 \if{html}{\out{<a id="method-ImapCon-disconnect"></a>}}
 \if{latex}{\out{\hypertarget{method-ImapCon-disconnect}{}}}
 \subsection{\code{ImapCon$disconnect()}}{
+  Close the connection: the libcurl handle and its
+  connection pool are released, the folder selection is forgotten, and
+  the stored credentials are dropped. The object cannot be used for
+  further commands; create a new one with \code{configure_imap()}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{ImapCon$disconnect()}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    \code{TRUE}, invisibly.
+  }
+  \subsection{Examples}{
+    \if{html}{\out{<div class="r example copy">}}
+    \preformatted{con$disconnect()
+}
     \if{html}{\out{</div>}}
   }
 }
@@ -1664,8 +1704,11 @@ Default is \code{1}.}
   a raw TLS socket (the main connection stays free), the folder is
   selected there, and the server's unsolicited notifications
   (\code{EXISTS}, \code{EXPUNGE}, \code{FETCH} flag changes,
-  \code{RECENT}) are collected until \code{timeout} seconds elapse or
-  \code{callback} returns \code{FALSE}. Requires the server
+  \code{RECENT}) are collected until \code{timeout} seconds elapse,
+  an event of one of the \code{stop_on} types arrives, or
+  \code{callback} returns \code{FALSE}. With neither \code{stop_on}
+  nor \code{callback}, the call always waits the whole
+  \code{timeout} and returns what it collected. Requires the server
   \code{IDLE} capability. TLS is used as on the main connection: an
   \code{imaps://} URL, or \code{use_ssl = TRUE} on an \code{imap://}
   URL (\code{STARTTLS}).
@@ -1676,7 +1719,8 @@ Default is \code{1}.}
   callback = NULL,
   folder = NULL,
   renew = 25 * 60,
-  compress = FALSE
+  compress = FALSE,
+  stop_on = NULL
 )}
     \if{html}{\out{</div>}}
   }
@@ -1696,6 +1740,11 @@ minutes.}
       \item{\code{compress}}{A \code{logical}. If \code{TRUE}, the second connection
 is compressed with \code{COMPRESS DEFLATE} (RFC 4978; requires that
 server capability). Default is \code{FALSE}.}
+      \item{\code{stop_on}}{\code{NULL} (default) or a character vector with the
+event types that end the wait as soon as one of them arrives, among
+\code{"EXISTS"} (a message arrived), \code{"EXPUNGE"},
+\code{"FETCH"} and \code{"RECENT"}. Use
+\code{stop_on = "EXISTS"} to return when new mail arrives.}
     }
     \if{html}{\out{</div>}}
   }
@@ -1708,9 +1757,11 @@ server capability). Default is \code{FALSE}.}
   \subsection{Examples}{
     \if{html}{\out{<div class="r example copy">}}
     \preformatted{con$select_folder("INBOX")
-# block until something arrives (or 10 minutes pass), then fetch it
-ev <- con$idle(timeout = 600, callback = function(ev) !any(ev$type == "EXISTS"))
+# return as soon as a message arrives (or after 10 minutes), then fetch it
+ev <- con$idle(timeout = 600, stop_on = "EXISTS")
 if (any(ev$type == "EXISTS")) con$fetch_envelope(max(ev$id[ev$type == "EXISTS"]))
+# the same with a callback, which can apply any rule to the events
+ev <- con$idle(timeout = 600, callback = function(ev) !any(ev$type == "EXISTS"))
 }
     \if{html}{\out{</div>}}
   }
@@ -4123,8 +4174,7 @@ life cycle of a message in a mail folder.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{save}}{A logical. Default is \code{FALSE}. If \code{TRUE}, the
@@ -4199,8 +4249,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4259,8 +4308,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4321,8 +4369,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4384,8 +4431,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4447,8 +4493,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4514,8 +4559,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4579,8 +4623,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4641,8 +4684,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4703,8 +4745,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4770,8 +4811,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4831,8 +4871,7 @@ life cycle of a message in a mail folder.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4893,8 +4932,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -4954,8 +4992,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -5018,8 +5055,7 @@ to list the flags in a selected mail folder. Default is \code{NULL}.}
 \code{ESEARCH} capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as \code{\{1 2 3 4 5\}}, it will be presented as \code{\{1:5\}},
-which decreases transmission costs. This argument can be used along with
-\code{buffersize} to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports \code{ESEARCH} with
 \href{#method-list_server_capabilities}{\code{ImapCon$list_server_capabilities()}}.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
@@ -5374,6 +5410,72 @@ Default is \code{1}.}
     \preformatted{con$select_folder(folder = "INBOX")
 parts <- con$fetch_bodystructure(msg_id = 1:10)
 parts[parts$is_attachment, ]
+}
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-ImapCon-message_text"></a>}}
+\if{latex}{\out{\hypertarget{method-ImapCon-message_text}{}}}
+\subsection{\code{ImapCon$message_text()}}{
+  Fetch the readable text of messages, decoded. For each
+  message the MIME structure reported by the server
+  (\code{BODYSTRUCTURE}) says which part holds the text, in which
+  transfer encoding, and in which character set. Only that part is
+  fetched (\code{BODY.PEEK[<part>]}, so the messages are not marked as
+  read) and it is decoded as declared: nothing about the encoding is
+  guessed from the text, and attachments are never downloaded. This is
+  the recommended way to obtain message text for analysis.
+  \code{fetch_text()} followed by \code{clean_msg_text()} works on
+  the raw body instead and has to infer the encoding when the body
+  carries no MIME headers.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{ImapCon$message_text(
+  msg_id,
+  use_uid = NULL,
+  prefer = "plain",
+  strip_html = TRUE,
+  retries = NULL
+)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{msg_id}}{A \code{numeric vector} containing one or more message
+ids, or the \code{"$"} reference of a saved search.}
+      \item{\code{use_uid}}{Default is the connection-level setting of \code{configure_imap()} (\code{TRUE} since 3.0.0). If \code{TRUE}, the command is
+performed with UIDs and the first column is \code{uid}.}
+      \item{\code{prefer}}{Which text part to take when a message offers both:
+\code{"plain"} (default) or \code{"html"}. The other one is used
+when the preferred one is absent.}
+      \item{\code{strip_html}}{If \code{TRUE} (default), an HTML part is reduced to
+its readable text. If \code{FALSE}, the decoded markup is returned.}
+      \item{\code{retries}}{Number of attempts to connect and execute the command.
+Default is \code{1}.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    A \code{data.frame} with one row per message: the id
+  (\code{uid} or \code{id}), the section number of the part that was
+  used (\code{part}), its \code{type} (\code{"text/plain"} or
+  \code{"text/html"}), the declared \code{charset} and transfer
+  \code{encoding}, and the \code{text} as a UTF-8 string with LF line
+  endings. A message without a text part (for example, one that is
+  only an attachment) has \code{NA} in these columns, which
+  distinguishes it from a message whose text is empty.
+  }
+  \subsection{Examples}{
+    \if{html}{\out{<div class="r example copy">}}
+    \preformatted{con$select_folder(folder = "INBOX")
+ids <- con$search_since(date_char = "01-Jan-2026")
+txt <- con$message_text(ids)
+txt$text[1]
+# the HTML alternative, as markup
+con$message_text(ids, prefer = "html", strip_html = FALSE)
 }
     \if{html}{\out{</div>}}
   }

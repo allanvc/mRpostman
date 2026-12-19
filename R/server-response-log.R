@@ -29,10 +29,21 @@ make_debug_function <- function(dbg) {
       # a (re)connection: per-connection server state (ENABLE, selection) is lost
       dbg$epoch <- (if (is.null(dbg$epoch)) 0L else dbg$epoch) + 1L
     }
+    if (type == 0L && grepl("Excessive server response line length", txt, fixed = TRUE)) {
+      # libcurl before 8.7 keeps the first bytes of a response line longer
+      # than its buffer and discards the rest, with this note as the only
+      # trace (later versions fail with CURLE_TOO_LARGE instead)
+      dbg$stripped <- TRUE
+    }
     if (type == 2L) {          # header out: a new command is being sent
       dbg$lines <- character(0)
+      dbg$stripped <- FALSE
       # the tag alone (the line may carry credentials, e.g. AUTHENTICATE)
       dbg$tag <- sub("^([A-Za-z0-9]+)\\s.*$", "\\1", sub("\r?\n.*$", "", txt))
+      # the command name alone, and how many commands went out so far: the
+      # retry policy uses both to know whether a command reached the wire
+      dbg$verb <- command_verb(sub("^[A-Za-z0-9]+\\s+", "", sub("\r?\n.*$", "", txt)))
+      dbg$n_out <- (if (is.null(dbg$n_out)) 0L else dbg$n_out) + 1L
     } else if (type == 1L) {   # header in: server response line(s)
       new <- strsplit(txt, "\r?\n")[[1]]
       dbg$lines <- c(dbg$lines, new[nzchar(new)])

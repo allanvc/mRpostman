@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mRpostman</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -219,7 +219,7 @@
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="co"># ... and any other mail provider with IMAP support</span></span></code></pre></div>
-<p>Other useful options are: <code>timeout_ms</code>, <code>verbose = TRUE</code>, <code>buffersize</code>. Further {curl} options related to IMAP functionalities can be passed to <code><a href="../reference/configure_imap.html">configure_imap()</a></code>, but you probably won’t need it. See <code><a href="https://jeroen.r-universe.dev/curl/reference/curl_options.html" class="external-link">curl::curl_options()</a></code>.</p>
+<p>Other useful options are: <code>timeout_ms</code>, <code>verbose = TRUE</code>, <code>buffersize</code>. Further {curl} options related to IMAP functionalities can be passed to <code><a href="../reference/configure_imap.html">configure_imap()</a></code>, but you probably won’t need it. See <code><a href="https://rdrr.io/pkg/curl/man/curl_options.html" class="external-link">curl::curl_options()</a></code>.</p>
 <p>Since version <code>0.9.0.0</code>, this package provides more flexibility to the user in the sense that you can modify the connection parameters for specific commands or parts of a script, using the <code>reset_*()</code> methods. This prevents users from having to call <code><a href="../reference/configure_imap.html">configure_imap()</a></code> multiple times during a session or in a script. It is particularly useful when the user is going to perform some fetch operation, for example. In this case, it is recommended to increase the <code>timeout_ms</code> and set <code>verbose = FALSE</code>.</p>
 <p>The <code>con</code> object that we created in the example above has the <code>ImapCon</code> R6 class. Now, almost 99% of the other IMAP commands to be performed on the server will be called following the structure: <code>con$method()</code>. The exceptions are the <code><a href="../reference/list_attachments.html">list_attachments()</a></code> function and the helper functions of the custom-search group.</p>
 <p>As you will see, the R6 framework combined with {curl} will make this package work like a session-based IMAP client. Besides this, for some commands, users will be able to use the tidy approach with pipes. All this together provides an elegant way of accessing your IMAP provider, searching and fetching emails, and managing your mailbox as well.</p>
@@ -377,7 +377,7 @@
 </h2>
 <p><strong>NOTE (3.0.0):</strong> every search in this section has a direct spelling in the canonical <code>query()</code> interface of <a href="#the-query-language-canonical-since-300">Section 9</a> - e.g. <code>con$search_before(date_char = "02-Jan-2020")</code> is <code>con$query(date &lt; "2020-01-02")</code>. The methods below keep working, but signal a deprecation warning once per session.</p>
 <p>All search methods will return a numeric vector containing the results from the search. This allows users to chain fetch operations together with search one. You can also <strong>NEGATE</strong> all search expressions by setting <code>negate = TRUE</code>.</p>
-<p>If your server supports <strong>ESEARCH</strong>, we recommend you to use it. It will prevent your results from being truncated when there are too many message ids and you didn’t set a high <code>buffersize</code> in <code><a href="../reference/configure_imap.html">configure_imap()</a></code><a class="footnote-ref" tabindex="0" data-bs-toggle="popover" data-bs-content='&lt;p&gt;This is a known bug of the libcurl library. Please, refer to this &lt;a href="https://curl.se/docs/knownbugs.html#IMAP_SEARCH_ALL_truncated_respon" class="external-link"&gt;LINK&lt;/a&gt;&lt;/p&gt;'><sup>1</sup></a>. With “ESEARCH”, the results will be condensed to groups of sequences similar to what does. For instance, if your search returns 10000 results, it is better to have condensed groups such as <code>1:10, 12, 23:27, ...</code> instead of a sequence of <code>1, 2, 3, 4, 5, 6, ..., 10, 12, 23, 24, 25, ...</code>. If you can’t use ESEARCH, or if your results are being truncated even with ESEARCH, you can try to increase your buffersize in <code><a href="../reference/configure_imap.html">configure_imap()</a></code> to avoid this.</p>
+<p>If your server supports <strong>ESEARCH</strong>, we recommend you to use it, because the response is shorter. With “ESEARCH”, the results will be condensed to groups of sequences similar to what does. For instance, if your search returns 10000 results, it is better to have condensed groups such as <code>1:10, 12, 23:27, ...</code> instead of a sequence of <code>1, 2, 3, 4, 5, 6, ..., 10, 12, 23, 24, 25, ...</code>. A <code>SEARCH</code> that matches many thousands of messages is answered in one very long line, which libcurl does not accept (versions before 8.7 silently discard part of it, later versions fail). Since 3.1.0 the package detects both cases and repeats the search in a form whose reply fits, the condensed ESEARCH form when the server offers it and ranges of ids otherwise, so the result is complete with or without <code>esearch = TRUE</code>.</p>
 <div class="section level3">
 <h3 id="search-by-date">4.1) Search by date<a class="anchor" aria-label="anchor" href="#search-by-date"></a>
 </h3>
@@ -395,7 +395,7 @@
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_before</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"07-Sep-2020"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">res</span></span></code></pre></div>
-<p>You can use the “UID” (unique identifier) instead of the message sequence number <a class="footnote-ref" tabindex="0" data-bs-toggle="popover" data-bs-content="&lt;p&gt;A message sequence number is a message’s relative position to the oldest message in a mail folder. It may change after deleting or moving messages. If a message is deleted, sequence numbers are reordered to fill the gap. If &lt;code&gt;use_uid = TRUE&lt;/code&gt;, the command will be performed using the “UID” or unique identifier, and results are presented as such. UIDs are always the same during the life cycle of a message in a mail folder.&lt;/p&gt;"><sup>2</sup></a>, and one or more flags as an additional filter to your search. In fact, you can use this in almost every search method of this package.</p>
+<p>You can use the “UID” (unique identifier) instead of the message sequence number <a class="footnote-ref" tabindex="0" data-bs-toggle="popover" data-bs-content="&lt;p&gt;A message sequence number is a message’s relative position to the oldest message in a mail folder. It may change after deleting or moving messages. If a message is deleted, sequence numbers are reordered to fill the gap. If &lt;code&gt;use_uid = TRUE&lt;/code&gt;, the command will be performed using the “UID” or unique identifier, and results are presented as such. UIDs are always the same during the life cycle of a message in a mail folder.&lt;/p&gt;"><sup>1</sup></a>, and one or more flags as an additional filter to your search. In fact, you can use this in almost every search method of this package.</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_before</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"07-Sep-2020"</span>,</span>
 <span>                         use_uid <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -664,9 +664,21 @@
 <span>  <span class="va">con</span><span class="op">$</span><span class="fu">fetch_text</span><span class="op">(</span>write_to_disk <span class="op">=</span> <span class="cn">TRUE</span>, keep_in_mem <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
+<h3 id="the-decoded-text-of-each-message">6.3.1) The decoded text of each message<a class="anchor" aria-label="anchor" href="#the-decoded-text-of-each-message"></a>
+</h3>
+<p><code>fetch_text()</code> returns the raw body, in the transfer encoding and the character set of the message, and for a message with attachments the body holds every part. When what you need is the readable text, use <code>message_text()</code>. It asks the server for the structure of each message (<code>BODYSTRUCTURE</code>), fetches only the part that holds the text, and decodes it as the message declares:</p>
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">txt</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_since</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"15-Aug-2019"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="va">con</span><span class="op">$</span><span class="fu">message_text</span><span class="op">(</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">txt</span><span class="op">$</span><span class="va">text</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span></code></pre></div>
+<p>The result is a <code>data.frame</code> with one row per message: the id, the section number and type of the part that was used, its declared charset and transfer encoding, and the text as a UTF-8 string. A message without a text part (one that is only an attachment, for instance) has <code>NA</code> in these columns. <code>prefer = "html"</code> takes the HTML alternative when there is one, and <code>strip_html = FALSE</code> returns its markup instead of its readable text.</p>
+<p><code><a href="../reference/clean_msg_text.html">clean_msg_text()</a></code> decodes the output of <code>fetch_text()</code> and <code>fetch_body()</code>. When that output does not include the MIME headers of the text part, the transfer encoding is not known, and you can state it with the <code>encoding</code> argument (for example <code>encoding = "quoted-printable"</code>); without it, quoted-printable is assumed only on clear signs of it, so that ordinary text such as <code>k=20</code> is left as it is.</p>
+</div>
+<div class="section level3">
 <h3 id="fetch-metadata">6.4) Fetch metadata<a class="anchor" aria-label="anchor" href="#fetch-metadata"></a>
 </h3>
-<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_on</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"15-Aug-2019"</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="va">con</span><span class="op">$</span><span class="fu">fetch_metadata</span><span class="op">(</span>use_uid <span class="op">=</span> <span class="cn">TRUE</span>, attribute <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"INTERNALDATE"</span>, <span class="st">"UID"</span>, <span class="st">"ENVELOPE"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>If nothing is specified to the <code>metadata</code> argument, all the metadata fields are fetched by default. To know which are the metadata options of a message, refer to <code><a href="../reference/metadata_options.html">metadata_options()</a></code>.</p>
@@ -681,14 +693,14 @@
 <h3 id="listing-attachments-without-downloading">7.1) Listing attachments without downloading<a class="anchor" aria-label="anchor" href="#listing-attachments-without-downloading"></a>
 </h3>
 <p><code>attachments_manifest()</code> reads each message’s <code>BODYSTRUCTURE</code> metadata - one round trip, no payload - and returns one data frame per message (zero rows when a message has no attachments):</p>
-<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">attachments_manifest</span><span class="op">(</span><span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="va">size</span> <span class="op">&gt;</span> <span class="fl">1e6</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="downloading-attachments">7.2) Downloading attachments<a class="anchor" aria-label="anchor" href="#downloading-attachments"></a>
 </h3>
 <p><code>attachments()</code> downloads guided by the same <code>BODYSTRUCTURE</code>: exact MIME part numbers, nested multiparts included, one <code>BODY.PEEK[part]</code> fetch per attachment, decoded according to the declared transfer encoding. <code>dest</code> sets the destination directory (one folder per message), and <code>parts</code> restricts the download to specific MIME parts:</p>
-<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">manifest</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="va">subject</span> <span class="op">==</span> <span class="st">"report"</span> <span class="op">&amp;</span> <span class="va">flag</span> <span class="op">!=</span> <span class="st">"SEEN"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="va">con</span><span class="op">$</span><span class="fu">attachments</span><span class="op">(</span>dest <span class="op">=</span> <span class="st">"~/attachments"</span><span class="op">)</span></span>
 <span><span class="va">manifest</span> <span class="co"># one row per file: id, part, filename, type, size, path</span></span></code></pre></div>
@@ -697,7 +709,7 @@
 <h3 id="extracting-from-already-fetched-messages-offline">7.3) Extracting from already-fetched messages (offline)<a class="anchor" aria-label="anchor" href="#extracting-from-already-fetched-messages-offline"></a>
 </h3>
 <p>If the full messages are already in your session (fetched with <code>fetch_body()</code>), <code><a href="../reference/extract_attachments.html">extract_attachments()</a></code> walks the MIME multipart tree locally, with no further server round trip. With <code>dest = NULL</code> (default) it only reports; with a path it also writes the files:</p>
-<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="va">size</span> <span class="op">&gt;</span> <span class="fl">1e6</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_body</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/extract_attachments.html">extract_attachments</a></span><span class="op">(</span><span class="va">out</span><span class="op">)</span>                        <span class="co"># report only</span></span>
 <span><span class="fu"><a href="../reference/extract_attachments.html">extract_attachments</a></span><span class="op">(</span><span class="va">out</span>, dest <span class="op">=</span> <span class="st">"~/attachments"</span><span class="op">)</span>  <span class="co"># write the files</span></span></code></pre></div>
@@ -712,7 +724,7 @@
 <h3 id="copy-messages">8.1) Copy message(s)<a class="anchor" aria-label="anchor" href="#copy-messages"></a>
 </h3>
 <p>Copying search results from “INBOX” to “K-State” folder:</p>
-<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_since</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"10-may-2019"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -723,41 +735,41 @@
 <h3 id="get-minimum-message-id">8.2) Get minimum message id<a class="anchor" aria-label="anchor" href="#get-minimum-message-id"></a>
 </h3>
 <p>This operation depends on the ESEARCH capability. It will retrieve the <strong>minimum</strong> message id containing a specific flag(s) in the selected mail folder.</p>
-<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">esearch_min_id</span><span class="op">(</span>flag <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Answered"</span>, <span class="st">"Seen"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="get-maximum-message-id">8.3) Get maximum message id<a class="anchor" aria-label="anchor" href="#get-maximum-message-id"></a>
 </h3>
 <p>This operation also depends on the ESEARCH capability. It will retrieve the <strong>maximum</strong> message id containing a specific flag(s) in the selected mail folder.</p>
-<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">esearch_min_id</span><span class="op">(</span>flag <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Answered"</span>, <span class="st">"Seen"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="count-messages">8.4) Count messages<a class="anchor" aria-label="anchor" href="#count-messages"></a>
 </h3>
 <p>This operation also depends on the ESEARCH capability. It will retrieve the <strong>number</strong> of messages with a specific flag(s) in the selected mail folder.</p>
-<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb59"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">esearch_count</span><span class="op">(</span>flag <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Answered"</span>, <span class="st">"Seen"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="delete-messages">8.5) Delete message(s)<a class="anchor" aria-label="anchor" href="#delete-messages"></a>
 </h3>
 <p>This method marks one or more messages with the “\Deleted” system flag. Some servers automatically delete messages marked with this flag, and others require the <code>EXPUNGE</code> command to permanently delete the e-mail.</p>
-<div class="sourceCode" id="cb59"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb60"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"Trash"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_before</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"10-may-2012"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="va">con</span><span class="op">$</span><span class="fu">delete_msg</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>Deleting an specific “msg_id” without a previous search:</p>
-<div class="sourceCode" id="cb60"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb61"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">delete_msg</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">66128</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="expunge">8.6) Expunge<a class="anchor" aria-label="anchor" href="#expunge"></a>
 </h3>
 <p>Expunges message(s) marked with the “DELETED” flag in a mailbox or a specific message using the <code>msg_uid</code> argument. Please, note that this requires the unique id, not sequence numbers. Therefore, we set <code>use_uid = TRUE</code></p>
-<div class="sourceCode" id="cb61"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb62"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># expunge the entire mail folder</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">expunge</span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
@@ -773,7 +785,7 @@
 <div class="section level4">
 <h4 id="add-flags">8.7.1) Add flags<a class="anchor" aria-label="anchor" href="#add-flags"></a>
 </h4>
-<div class="sourceCode" id="cb62"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb63"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_since</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"01-Sep-2020"</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -783,26 +795,26 @@
 <h4 id="replace-flags">8.7.2) Replace flags<a class="anchor" aria-label="anchor" href="#replace-flags"></a>
 </h4>
 <p>Replaces the existent flags by the one(s) specified in the method.</p>
-<div class="sourceCode" id="cb63"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true"></a>con<span class="op">$</span><span class="kw">search_since</span>(<span class="dt">date_char =</span> <span class="st">"01-Sep-2020"</span>, <span class="dt">use_uid =</span> <span class="ot">TRUE</span>) <span class="op">%&gt;%</span></span>
-<span id="cb63-2"><a href="#cb63-2" aria-hidden="true"></a><span class="st">  </span>con<span class="op">$</span><span class="kw">replace_flags</span>(<span class="dt">flags_to_set =</span> <span class="kw">c</span>(<span class="st">"</span><span class="ch">\\</span><span class="st">Seen"</span>, <span class="st">"</span><span class="ch">\\</span><span class="st">Flagged"</span>, <span class="dt">use_uid =</span> <span class="ot">TRUE</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb64"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true"></a>con<span class="op">$</span><span class="kw">search_since</span>(<span class="dt">date_char =</span> <span class="st">"01-Sep-2020"</span>, <span class="dt">use_uid =</span> <span class="ot">TRUE</span>) <span class="op">%&gt;%</span></span>
+<span id="cb64-2"><a href="#cb64-2" aria-hidden="true"></a><span class="st">  </span>con<span class="op">$</span><span class="kw">replace_flags</span>(<span class="dt">flags_to_set =</span> <span class="kw">c</span>(<span class="st">"</span><span class="ch">\\</span><span class="st">Seen"</span>, <span class="st">"</span><span class="ch">\\</span><span class="st">Flagged"</span>, <span class="dt">use_uid =</span> <span class="ot">TRUE</span>)</span></code></pre></div>
 </div>
 <div class="section level4">
 <h4 id="remove-flags">8.7.3) Remove flags<a class="anchor" aria-label="anchor" href="#remove-flags"></a>
 </h4>
 <p>Now we have the <code>flags_to_UNset</code> argument.</p>
-<div class="sourceCode" id="cb64"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true"></a>con<span class="op">$</span><span class="kw">search_since</span>(<span class="dt">date_char =</span> <span class="st">"01-Sep-2020"</span>, <span class="dt">use_uid =</span> <span class="ot">TRUE</span>) <span class="op">%&gt;%</span></span>
-<span id="cb64-2"><a href="#cb64-2" aria-hidden="true"></a><span class="st">  </span>con<span class="op">$</span><span class="kw">remobe_flags</span>(<span class="dt">flags_to_unset =</span> <span class="kw">c</span>(<span class="st">"</span><span class="ch">\\</span><span class="st">Seen"</span>, <span class="st">"</span><span class="ch">\\</span><span class="st">Flagged"</span>, <span class="dt">use_uid =</span> <span class="ot">TRUE</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb65"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb65-1"><a href="#cb65-1" aria-hidden="true"></a>con<span class="op">$</span><span class="kw">search_since</span>(<span class="dt">date_char =</span> <span class="st">"01-Sep-2020"</span>, <span class="dt">use_uid =</span> <span class="ot">TRUE</span>) <span class="op">%&gt;%</span></span>
+<span id="cb65-2"><a href="#cb65-2" aria-hidden="true"></a><span class="st">  </span>con<span class="op">$</span><span class="kw">remobe_flags</span>(<span class="dt">flags_to_unset =</span> <span class="kw">c</span>(<span class="st">"</span><span class="ch">\\</span><span class="st">Seen"</span>, <span class="st">"</span><span class="ch">\\</span><span class="st">Flagged"</span>, <span class="dt">use_uid =</span> <span class="ot">TRUE</span>)</span></code></pre></div>
 </div>
 </div>
 <div class="section level3">
 <h3 id="move-messages">8.8) Move message(s)<a class="anchor" aria-label="anchor" href="#move-messages"></a>
 </h3>
 <p><code>move_msg()</code> uses IMAP “MOVE” EXTENSION. Check if your server supports the “MOVE” capability with <code>list_server_capabilities()</code>.</p>
-<div class="sourceCode" id="cb65"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb66"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">search_on</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"07-Sep-2020"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="va">con</span><span class="op">$</span><span class="fu">move_msg</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"K-State"</span><span class="op">)</span></span></code></pre></div>
 <p>If your server does not provide “MOVE” capability, the same result can be achieved with a combination of <code>copy_msg</code>, <code>add_flags()</code> and <code>expunge()</code>:</p>
-<div class="sourceCode" id="cb66"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb67"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">search_on</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"07-Sep-2020"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="va">con</span><span class="op">$</span><span class="fu">copy_msg</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"K-State"</span>, reselect <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="va">con</span><span class="op">$</span><span class="fu">add_flags</span><span class="op">(</span>flags_to_set <span class="op">=</span> <span class="st">"\\Deleted"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -812,7 +824,7 @@
 <h3 id="keep-alive-noop">8.9) Keep-alive (NOOP)<a class="anchor" aria-label="anchor" href="#keep-alive-noop"></a>
 </h3>
 <p><code>noop()</code> issues the IMAP “NOOP” command. It does nothing on the server other than resetting the inactivity autologout timer, which makes it useful as a keep-alive during long idle periods.</p>
-<div class="sourceCode" id="cb67"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb68"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">noop</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p><strong>Note on IDLE:</strong> the IMAP “IDLE” command (RFC 2177) — which lets a client wait for the server to <em>push</em> notifications of new messages in real time — is <strong>not supported</strong> by <code>mRpostman</code>. IDLE is a long-lived command that holds the connection open until the client sends “DONE”, which does not fit the one-shot request/response model of the underlying <code>libcurl</code> library. To detect new messages, poll periodically instead: call <code>noop()</code> (to refresh the connection) followed by <code>examine_folder()</code> or <code>status()</code> and compare the counts.</p>
 </div>
@@ -820,7 +832,7 @@
 <h3 id="appending-a-message">8.10) Appending a message<a class="anchor" aria-label="anchor" href="#appending-a-message"></a>
 </h3>
 <p><code>append_msg()</code> uploads a full RFC 822 message to a folder (IMAP “APPEND”), which is handy to save a message to <code>Drafts</code> or <code>Sent</code>. The message is stored with the server’s default flags.</p>
-<div class="sourceCode" id="cb68"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">msg</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"From: me@example.com"</span>,</span>
 <span>             <span class="st">"To: you@example.com"</span>,</span>
 <span>             <span class="st">"Subject: Hi"</span>,</span>
@@ -835,7 +847,7 @@
 <h2 id="the-query-language-canonical-since-3-0-0">9) The query language (canonical since 3.0.0)<a class="anchor" aria-label="anchor" href="#the-query-language-canonical-since-3-0-0"></a>
 </h2>
 <p>Since 2.3.0 a search can be written as an ordinary R expression. <code>query()</code> captures the expression unevaluated, translates it internally, through a pure function, into the same RFC 3501 search string, and executes it exactly like <code><a href="https://rdrr.io/r/base/search.html" class="external-link">search()</a></code>:</p>
-<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb70"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="op">(</span><span class="va">subject</span> <span class="op">==</span> <span class="st">"budget"</span> <span class="op">|</span> <span class="st">"budget 3"</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">flag</span> <span class="op">!=</span> <span class="st">"SEEN"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="va">sent</span> <span class="op">&gt;=</span> <span class="st">"2001-10-01"</span> <span class="op">&amp;</span> <span class="va">sent</span> <span class="op">&lt;</span> <span class="st">"2002-01-01"</span> <span class="op">&amp;</span> <span class="va">size</span> <span class="op">&gt;</span> <span class="fl">5e6</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="va">subject</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"budget"</span>, <span class="st">"forecast"</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">age</span> <span class="op">&lt;</span> <span class="fl">7</span> <span class="op">*</span> <span class="fl">86400</span><span class="op">)</span></span></code></pre></div>
@@ -849,7 +861,7 @@
 <h3 id="uidplus-uids-of-appended-and-copied-messages">10.1) UIDPLUS: UIDs of appended and copied messages<a class="anchor" aria-label="anchor" href="#uidplus-uids-of-appended-and-copied-messages"></a>
 </h3>
 <p>With <code>UIDPLUS</code> (RFC 4315), <code>append_msg()</code> returns the UID the server assigned to the message, and <code>copy_msg()</code>/<code>move_msg()</code> attach the source-to-destination UID mapping as the <code>"copyuid"</code> attribute of their result. <code>append_msg()</code> also gained a <code>flags</code> argument.</p>
-<div class="sourceCode" id="cb70"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">append_msg</span><span class="op">(</span>message <span class="op">=</span> <span class="va">msg</span>, folder <span class="op">=</span> <span class="st">"Drafts"</span>, flags <span class="op">=</span> <span class="st">"Draft"</span><span class="op">)</span></span>
 <span><span class="va">ids</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">copy_msg</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">12</span>, <span class="fl">15</span><span class="op">)</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span>, folder <span class="op">=</span> <span class="st">"Archive"</span>,</span>
 <span>                    reselect <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -859,7 +871,7 @@
 <h3 id="folder-listings-in-one-round-trip">10.2) Folder listings in one round trip<a class="anchor" aria-label="anchor" href="#folder-listings-in-one-round-trip"></a>
 </h3>
 <p><code>list_folders_status()</code> (<code>LIST-STATUS</code>, RFC 5819) returns every selectable folder with its counters, and <code>list_mail_folders(detailed = TRUE)</code> (<code>LIST-EXTENDED</code>, RFC 5258) returns the folder attributes. <code>status()</code> accepts the <code>SIZE</code> (<code>STATUS=SIZE</code>, RFC 8438) and <code>HIGHESTMODSEQ</code> (<code>CONDSTORE</code>, RFC 7162) items.</p>
-<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">list_folders_status</span><span class="op">(</span>items <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MESSAGES"</span>, <span class="st">"UNSEEN"</span>, <span class="st">"SIZE"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">list_mail_folders</span><span class="op">(</span>detailed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -867,7 +879,7 @@
 <h3 id="saved-search-results-searchres">10.3) Saved search results (SEARCHRES)<a class="anchor" aria-label="anchor" href="#saved-search-results-searchres"></a>
 </h3>
 <p>With <code>search(save = TRUE)</code> (RFC 5182) the result stays on the server and the method returns the <code>"$"</code> reference, which the fetch, flag, copy, move, and delete methods accept as <code>msg_id</code>. No message id crosses the wire.</p>
-<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">search</span><span class="op">(</span>request <span class="op">=</span> <span class="fu"><a href="../reference/AND.html">AND</a></span><span class="op">(</span><span class="fu"><a href="../reference/flag.html">flag</a></span><span class="op">(</span><span class="st">"UNSEEN"</span><span class="op">)</span>, <span class="fu"><a href="../reference/sent_since.html">sent_since</a></span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"01-Jan-2026"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>           save <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">previews</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_preview</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="st">"$"</span><span class="op">)</span>   <span class="co"># PREVIEW, RFC 8970</span></span>
@@ -877,7 +889,7 @@
 <h3 id="server-side-previews-saved-dates-and-change-tracking">10.4) Server-side previews, saved dates, and change tracking<a class="anchor" aria-label="anchor" href="#server-side-previews-saved-dates-and-change-tracking"></a>
 </h3>
 <p><code>fetch_preview()</code> returns the short snippet the server generates for each message (<code>PREVIEW</code>, RFC 8970), without transferring the body. <code>fetch_metadata()</code> accepts the <code>PREVIEW</code>, <code>SAVEDATE</code> (RFC 8514), and <code>MODSEQ</code> (RFC 7162) attributes, and the criteria <code><a href="../reference/saved_before.html">saved_before()</a></code>, <code><a href="../reference/saved_before.html">saved_since()</a></code>, <code><a href="../reference/saved_before.html">saved_on()</a></code>, and <code><a href="../reference/modseq.html">modseq()</a></code> extend the custom search. The last one, together with <code>status(items = "HIGHESTMODSEQ")</code>, answers “what changed since the last run”:</p>
-<div class="sourceCode" id="cb73"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">last</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">status</span><span class="op">(</span>items <span class="op">=</span> <span class="st">"HIGHESTMODSEQ"</span><span class="op">)</span><span class="op">[[</span><span class="st">"HIGHESTMODSEQ"</span><span class="op">]</span><span class="op">]</span></span>
 <span><span class="co"># ... in a later session:</span></span>
 <span><span class="va">changed</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search</span><span class="op">(</span>request <span class="op">=</span> <span class="fu"><a href="../reference/modseq.html">modseq</a></span><span class="op">(</span><span class="va">last</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
@@ -886,14 +898,14 @@
 <h3 id="sorting-with-server-side-aggregates-esort">10.5) Sorting with server-side aggregates (ESORT)<a class="anchor" aria-label="anchor" href="#sorting-with-server-side-aggregates-esort"></a>
 </h3>
 <p><code>sort(return = ...)</code> (RFC 5267) asks the server for the <code>COUNT</code>, <code>MIN</code>, <code>MAX</code>, or <code>ALL</code> items of the sorted set instead of the full id vector:</p>
-<div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">sort</span><span class="op">(</span>by <span class="op">=</span> <span class="st">"SIZE"</span>, reverse <span class="op">=</span> <span class="cn">TRUE</span>, return <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"COUNT"</span>, <span class="st">"MAX"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="access-control-lists-and-quota-limits">10.6) Access control lists and quota limits<a class="anchor" aria-label="anchor" href="#access-control-lists-and-quota-limits"></a>
 </h3>
 <p><code>get_acl()</code>, <code>set_acl()</code>, <code>delete_acl()</code>, <code>list_rights()</code>, and <code>my_rights()</code> implement the <code>ACL</code> extension (RFC 4314); <code>set_quota()</code> implements <code>SETQUOTA</code> (RFC 9208), which most servers restrict to administrators. <code>enable()</code> (RFC 5161) enables extensions that require it.</p>
-<div class="sourceCode" id="cb75"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb76"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">my_rights</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">set_acl</span><span class="op">(</span>name <span class="op">=</span> <span class="st">"Shared"</span>, identifier <span class="op">=</span> <span class="st">"user=bob"</span>, rights <span class="op">=</span> <span class="st">"lrs"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">get_acl</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"Shared"</span><span class="op">)</span></span></code></pre></div>
@@ -904,18 +916,18 @@
 </h2>
 <p>Two operations cannot be expressed as one libcurl request: <code>IDLE</code> (RFC 2177), which parks the connection while the server pushes notifications, and commands that carry several literals, such as <code>MULTIAPPEND</code> (RFC 3502). For them, <code>mRpostman</code> opens a second, dedicated connection through libcurl’s <code>CONNECT_ONLY</code> mode (libcurl still performs the TLS handshake and certificate verification) and speaks IMAP directly on that socket. The main connection stays free.</p>
 <p><code>idle()</code> waits until something happens in the folder, or until <code>timeout</code> seconds elapse, and returns the events the server announced. A callback can stop the wait early, and the main connection can then fetch what arrived:</p>
-<div class="sourceCode" id="cb76"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span><span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">ev</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">idle</span><span class="op">(</span>timeout <span class="op">=</span> <span class="fl">600</span>, callback <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">ev</span><span class="op">)</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">con</span><span class="op">$</span><span class="fu">fetch_envelope</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">id</span><span class="op">[</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
 <p><code>append_msgs()</code> uploads several messages in one command when the server advertises <code>MULTIAPPEND</code>, and one <code>append_msg()</code> at a time otherwise:</p>
-<div class="sourceCode" id="cb77"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">msgs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"Subject: m"</span>, <span class="va">i</span>, <span class="st">"\r\n\r\nbody "</span>, <span class="va">i</span>, <span class="st">"\r\n"</span><span class="op">)</span>, <span class="st">""</span><span class="op">)</span></span>
 <span><span class="va">uids</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">append_msgs</span><span class="op">(</span><span class="va">msgs</span>, folder <span class="op">=</span> <span class="st">"Archive"</span>, flags <span class="op">=</span> <span class="st">"Seen"</span><span class="op">)</span></span></code></pre></div>
 <p>Since 2.1.0 the same layer serves <code>notify()</code> (RFC 5465: events for several folders at once), <code>fetch_binary()</code> (RFC 3516: attachments decoded by the server), <code>append_catenate()</code> (RFC 4469: a message assembled on the server from <code><a href="../reference/imap_url.html">imap_url()</a></code> parts and new text), and, on every one of them, <code>compress = TRUE</code> (RFC 4978):</p>
-<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb79"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ev</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">notify</span><span class="op">(</span>mailboxes <span class="op">=</span> <span class="st">"personal"</span>, timeout <span class="op">=</span> <span class="fl">600</span><span class="op">)</span>      <span class="co"># STATUS lines for any folder that changes</span></span>
 <span><span class="va">pdf</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_binary</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">3</span>, part <span class="op">=</span> <span class="st">"2"</span><span class="op">)</span>              <span class="co"># bytes, already decoded by the server</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">append_catenate</span><span class="op">(</span>parts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"Subject: Fwd\r\n\r\n"</span>, <span class="fu"><a href="../reference/imap_url.html">imap_url</a></span><span class="op">(</span><span class="st">"INBOX"</span>, uid <span class="op">=</span> <span class="fl">12</span>, section <span class="op">=</span> <span class="st">"TEXT"</span><span class="op">)</span><span class="op">)</span>,</span>

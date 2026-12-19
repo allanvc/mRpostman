@@ -2,8 +2,7 @@
 #'
 #' Extracts the message ids from the untagged \code{* SORT n n n ...} response,
 #' \strong{preserving the server-provided order} (SORT results are ordered by
-#' the sort keys, not ascending, so they must not be re-sorted or passed through
-#' \code{fix_search_stripping()}).
+#' the sort keys, not ascending, so they must not be re-sorted).
 #' @param content_char A \code{character} string with the server response body
 #'   (typically \code{rawToChar(response$content)}).
 #' @return An \code{integer} vector of message ids in the server-provided order,

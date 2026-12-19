@@ -1,6 +1,5 @@
 # parse_sort(): returns SORT ids in the server-provided order, WITHOUT
-# re-sorting or running fix_search_stripping() (which would corrupt the order
-# and mangle multi-digit ids).
+# re-sorting (which would corrupt the order).
 
 test_that("SORT ids keep the server order (not ascending)", {
   x <- mRpostman:::parse_sort("* SORT 5 3 4 1 2\r\nA003 OK SORT completed\r\n")

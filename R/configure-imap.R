@@ -37,7 +37,12 @@
 #'   call can still override it. Default is \code{FALSE}.
 #' @param retries Connection-level default for the \code{retries} argument
 #'   of the methods (number of attempts to connect and execute a command).
-#'   Each call can still override it. Default is \code{1}.
+#'   Each call can still override it. Default is \code{1}. Commands whose
+#'   repetition would repeat their effect (\code{COPY}, \code{MOVE},
+#'   \code{APPEND}, and the creation, deletion and renaming of folders) are
+#'   only sent again when the failure happened before the command reached
+#'   the server; otherwise the call fails with an error of class
+#'   \code{mRpostman_outcome_unknown}.
 #' @param ... Further curl parameters (see \code{curl::curl_options}) that
 #'   can be used with the IMAP protocol. Only for advanced users.
 #' @return A new `ImapCon` object.

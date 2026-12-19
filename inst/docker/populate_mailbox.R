@@ -6,7 +6,7 @@
 # sandbox described in this folder's README.md:
 #
 #   docker build -t mrpostman-sandbox .
-#   docker run -d --name mrpostman-sandbox -p 1430:143 mrpostman-sandbox
+#   docker run -d --name mrpostman-sandbox -p 127.0.0.1:1430:143 mrpostman-sandbox
 #
 # Usage from the shell:   Rscript populate_mailbox.R [n_messages]
 # Usage from R:           n_messages <- 200; source("populate_mailbox.R")

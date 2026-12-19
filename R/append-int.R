@@ -116,16 +116,24 @@ append_int <- function(self, message, folder, flags, mute, retries) {
       infilesize_large = length(message),
       readfunction = function(nbytes, ...) readBin(con, raw(), nbytes)
     )
-    tryCatch({
+    mark <- wire_mark(self)
+    out <- tryCatch({
       curl_perform(url_append, h, self)
     }, error = function(e){
       # print(e$message)
       response_error_handling(e$message[1], self)
     })
+    if (is.null(out)) {
+      # the upload may have been stored: never send the message twice
+      stop_if_replay_unsafe(self, "APPEND", mark)
+    }
+    out
   }
 
   response <- tryCatch({
     do_append()
+  }, mRpostman_error = function(e) {
+    stop(e) # a classed failure (e.g. outcome unknown) is reported as it is
   }, error = function(e){
     stop("The connection handle is dead. Please, configure a new IMAP connection with configure_imap().")
   })

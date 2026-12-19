@@ -9,7 +9,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mRpostman</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -319,6 +319,7 @@
 <li><p><a href="#method-ImapCon-fetch_preview"><code>ImapCon$fetch_preview()</code></a></p></li>
 <li><p><a href="#method-ImapCon-fetch_envelope"><code>ImapCon$fetch_envelope()</code></a></p></li>
 <li><p><a href="#method-ImapCon-fetch_bodystructure"><code>ImapCon$fetch_bodystructure()</code></a></p></li>
+<li><p><a href="#method-ImapCon-message_text"><code>ImapCon$message_text()</code></a></p></li>
 <li><p><a href="#method-ImapCon-fetch_text"><code>ImapCon$fetch_text()</code></a></p></li>
 <li><p><a href="#method-ImapCon-copy_msg"><code>ImapCon$copy_msg()</code></a></p></li>
 <li><p><a href="#method-ImapCon-move_msg"><code>ImapCon$move_msg()</code></a></p></li>
@@ -414,10 +415,13 @@ the methods; each call can still override it. Default is <code>FALSE</code>.</p>
       <dt><code>retries</code></dt>
 <dd><p>Connection-level default for the <code>retries</code>
 argument of the methods; each call can still override it. Default
-is <code>1</code>.</p></dd>
+is <code>1</code>. Commands whose repetition would repeat their effect
+(<code>COPY</code>, <code>MOVE</code>, <code>APPEND</code>, and the creation,
+deletion and renaming of folders) are only sent again when the
+failure happened before the command reached the server.</p></dd>
 
       <dt><code>...</code></dt>
-<dd><p>Further curl parameters (see <code><a href="https://jeroen.r-universe.dev/curl/reference/curl_options.html" class="external-link">curl::curl_options</a></code>) that
+<dd><p>Further curl parameters (see <code><a href="https://rdrr.io/pkg/curl/man/curl_options.html" class="external-link">curl::curl_options</a></code>) that
 can be used with the IMAP protocol. Only for advanced users.</p></dd>
 
 
@@ -624,9 +628,18 @@ Default is <code>1</code>.</p></dd>
 
 <p></p><hr><a id="method-ImapCon-disconnect"></a><div class="section">
 <h3 id="imapcon-disconnect-"><code>ImapCon$disconnect()</code><a class="anchor" aria-label="anchor" href="#imapcon-disconnect-"></a></h3>
-<p></p><div class="section">
+<p>Close the connection: the libcurl handle and its
+  connection pool are released, the folder selection is forgotten, and
+  the stored credentials are dropped. The object cannot be used for
+  further commands; create a new one with <code><a href="configure_imap.html">configure_imap()</a></code>.</p><div class="section">
 <h4 id="usage-11">Usage<a class="anchor" aria-label="anchor" href="#usage-11"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">disconnect</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
+</div><p></p><div class="section">
+<h4 id="returns-3">Returns<a class="anchor" aria-label="anchor" href="#returns-3"></a></h4>
+<p><code>TRUE</code>, invisibly.</p>
+</div><p></p><div class="section">
+<h4 id="examples-2">Examples<a class="anchor" aria-label="anchor" href="#examples-2"></a></h4>
+<p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">disconnect</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
 </div>
@@ -638,8 +651,11 @@ Default is <code>1</code>.</p></dd>
   a raw TLS socket (the main connection stays free), the folder is
   selected there, and the server's unsolicited notifications
   (<code>EXISTS</code>, <code>EXPUNGE</code>, <code>FETCH</code> flag changes,
-  <code>RECENT</code>) are collected until <code>timeout</code> seconds elapse or
-  <code>callback</code> returns <code>FALSE</code>. Requires the server
+  <code>RECENT</code>) are collected until <code>timeout</code> seconds elapse,
+  an event of one of the <code>stop_on</code> types arrives, or
+  <code>callback</code> returns <code>FALSE</code>. With neither <code>stop_on</code>
+  nor <code>callback</code>, the call always waits the whole
+  <code>timeout</code> and returns what it collected. Requires the server
   <code>IDLE</code> capability. TLS is used as on the main connection: an
   <code>imaps://</code> URL, or <code>use_ssl = TRUE</code> on an <code>imap://</code>
   URL (<code>STARTTLS</code>).</p><div class="section">
@@ -649,7 +665,8 @@ Default is <code>1</code>.</p></dd>
 <span>  callback <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  renew <span class="op">=</span> <span class="fl">25</span> <span class="op">*</span> <span class="fl">60</span>,</span>
-<span>  compress <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  compress <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  stop_on <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
 <h4 id="arguments-11">Arguments<a class="anchor" aria-label="anchor" href="#arguments-11"></a></h4>
@@ -676,20 +693,29 @@ minutes.</p></dd>
 is compressed with <code>COMPRESS DEFLATE</code> (RFC 4978; requires that
 server capability). Default is <code>FALSE</code>.</p></dd>
 
+      <dt><code>stop_on</code></dt>
+<dd><p><code>NULL</code> (default) or a character vector with the
+event types that end the wait as soon as one of them arrives, among
+<code>"EXISTS"</code> (a message arrived), <code>"EXPUNGE"</code>,
+<code>"FETCH"</code> and <code>"RECENT"</code>. Use
+<code>stop_on = "EXISTS"</code> to return when new mail arrives.</p></dd>
+
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-3">Returns<a class="anchor" aria-label="anchor" href="#returns-3"></a></h4>
+<h4 id="returns-4">Returns<a class="anchor" aria-label="anchor" href="#returns-4"></a></h4>
 <p>A <code>data.frame</code> with one row per event: <code>type</code>
   (<code>"EXISTS"</code>, <code>"EXPUNGE"</code>, <code>"FETCH"</code>,
   <code>"RECENT"</code>), <code>id</code> (the message count or sequence number
   reported), and <code>detail</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-2">Examples<a class="anchor" aria-label="anchor" href="#examples-2"></a></h4>
+<h4 id="examples-3">Examples<a class="anchor" aria-label="anchor" href="#examples-3"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span><span class="st">"INBOX"</span><span class="op">)</span></span>
-<span><span class="co"># block until something arrives (or 10 minutes pass), then fetch it</span></span>
-<span><span class="va">ev</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">idle</span><span class="op">(</span>timeout <span class="op">=</span> <span class="fl">600</span>, callback <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">ev</span><span class="op">)</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">)</span><span class="op">)</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_envelope</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">id</span><span class="op">[</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><p></p></div>
+<span><span class="co"># return as soon as a message arrives (or after 10 minutes), then fetch it</span></span>
+<span><span class="va">ev</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">idle</span><span class="op">(</span>timeout <span class="op">=</span> <span class="fl">600</span>, stop_on <span class="op">=</span> <span class="st">"EXISTS"</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">)</span><span class="op">)</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_envelope</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">id</span><span class="op">[</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co"># the same with a callback, which can apply any rule to the events</span></span>
+<span><span class="va">ev</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">idle</span><span class="op">(</span>timeout <span class="op">=</span> <span class="fl">600</span>, callback <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">ev</span><span class="op">)</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
 </div>
@@ -749,7 +775,7 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-4">Returns<a class="anchor" aria-label="anchor" href="#returns-4"></a></h4>
+<h4 id="returns-5">Returns<a class="anchor" aria-label="anchor" href="#returns-5"></a></h4>
 <p>A <code>data.frame</code> with one row per event: <code>type</code>
   (<code>"EXISTS"</code>, <code>"EXPUNGE"</code>, <code>"FETCH"</code>, <code>"RECENT"</code>,
   <code>"STATUS"</code>, <code>"LIST"</code>), <code>id</code> (a message count or
@@ -757,7 +783,7 @@ Default is <code>1</code>.</p></dd>
   <code>detail</code> (the rest of the server line). The initial
   <code>STATUS</code> of each watched mailbox is included.</p>
 </div><p></p><div class="section">
-<h4 id="examples-3">Examples<a class="anchor" aria-label="anchor" href="#examples-3"></a></h4>
+<h4 id="examples-4">Examples<a class="anchor" aria-label="anchor" href="#examples-4"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="co"># wait up to 10 minutes for mail in any folder of the account</span></span>
 <span><span class="va">ev</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">notify</span><span class="op">(</span>mailboxes <span class="op">=</span> <span class="st">"personal"</span>, timeout <span class="op">=</span> <span class="fl">600</span>,</span>
 <span>                 callback <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">ev</span><span class="op">)</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"STATUS"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -810,10 +836,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-5">Returns<a class="anchor" aria-label="anchor" href="#returns-5"></a></h4>
+<h4 id="returns-6">Returns<a class="anchor" aria-label="anchor" href="#returns-6"></a></h4>
 <p>A named <code>list</code> of <code>raw</code> vectors, one per message.</p>
 </div><p></p><div class="section">
-<h4 id="examples-4">Examples<a class="anchor" aria-label="anchor" href="#examples-4"></a></h4>
+<h4 id="examples-5">Examples<a class="anchor" aria-label="anchor" href="#examples-5"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">parts</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_bodystructure</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">pdf</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_binary</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">3</span>, part <span class="op">=</span> <span class="va">parts</span><span class="op">$</span><span class="va">part</span><span class="op">[</span><span class="va">parts</span><span class="op">$</span><span class="va">is_attachment</span><span class="op">]</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/readBin.html" class="external-link">writeBin</a></span><span class="op">(</span><span class="va">pdf</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, <span class="st">"attachment.pdf"</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -864,11 +890,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-6">Returns<a class="anchor" aria-label="anchor" href="#returns-6"></a></h4>
+<h4 id="returns-7">Returns<a class="anchor" aria-label="anchor" href="#returns-7"></a></h4>
 <p>Invisibly, the UID assigned to the new message (<code>NA</code>
   when the server does not report it).</p>
 </div><p></p><div class="section">
-<h4 id="examples-5">Examples<a class="anchor" aria-label="anchor" href="#examples-5"></a></h4>
+<h4 id="examples-6">Examples<a class="anchor" aria-label="anchor" href="#examples-6"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="co"># a new message whose body is the text of message UID 12, with a new header</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">append_catenate</span><span class="op">(</span>parts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="st">"From: me@example.com\r\nSubject: Fwd: report\r\n\r\n"</span>,</span>
@@ -924,12 +950,12 @@ is compressed with <code>COMPRESS DEFLATE</code> (RFC 4978). Default is
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-7">Returns<a class="anchor" aria-label="anchor" href="#returns-7"></a></h4>
+<h4 id="returns-8">Returns<a class="anchor" aria-label="anchor" href="#returns-8"></a></h4>
 <p>Invisibly, an <code>integer</code> vector with the UIDs assigned to
   the messages (<code>APPENDUID</code>, UIDPLUS), or <code>NA</code>s when the
   server does not report them.</p>
 </div><p></p><div class="section">
-<h4 id="examples-6">Examples<a class="anchor" aria-label="anchor" href="#examples-6"></a></h4>
+<h4 id="examples-7">Examples<a class="anchor" aria-label="anchor" href="#examples-7"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">msgs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"Subject: m"</span>, <span class="va">i</span>, <span class="st">"\r\n\r\nbody\r\n"</span><span class="op">)</span>, <span class="st">""</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">append_msgs</span><span class="op">(</span><span class="va">msgs</span>, folder <span class="op">=</span> <span class="st">"Archive"</span>, flags <span class="op">=</span> <span class="st">"Seen"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -973,11 +999,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-8">Returns<a class="anchor" aria-label="anchor" href="#returns-8"></a></h4>
+<h4 id="returns-9">Returns<a class="anchor" aria-label="anchor" href="#returns-9"></a></h4>
 <p>An <code>integer</code> vector with the ids of the requested slice;
   the requested range is kept in the <code>"range"</code> attribute.</p>
 </div><p></p><div class="section">
-<h4 id="examples-7">Examples<a class="anchor" aria-label="anchor" href="#examples-7"></a></h4>
+<h4 id="examples-8">Examples<a class="anchor" aria-label="anchor" href="#examples-8"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="co"># the fifty most recent matches only</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">esearch_partial</span><span class="op">(</span>range <span class="op">=</span> <span class="st">"-1:-50"</span>, criteria <span class="op">=</span> <span class="st">"UNSEEN"</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -1037,12 +1063,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-9">Returns<a class="anchor" aria-label="anchor" href="#returns-9"></a></h4>
+<h4 id="returns-10">Returns<a class="anchor" aria-label="anchor" href="#returns-10"></a></h4>
 <p>An <code>integer</code> vector with the ids of the requested slice,
   in sort order; the requested range is kept in the <code>"range"</code>
   attribute.</p>
 </div><p></p><div class="section">
-<h4 id="examples-8">Examples<a class="anchor" aria-label="anchor" href="#examples-8"></a></h4>
+<h4 id="examples-9">Examples<a class="anchor" aria-label="anchor" href="#examples-9"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">esort_partial</span><span class="op">(</span>range <span class="op">=</span> <span class="st">"1:20"</span>, by <span class="op">=</span> <span class="st">"SIZE"</span>, reverse <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1107,11 +1133,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-10">Returns<a class="anchor" aria-label="anchor" href="#returns-10"></a></h4>
+<h4 id="returns-11">Returns<a class="anchor" aria-label="anchor" href="#returns-11"></a></h4>
 <p>Invisibly, the UID assigned to the new version (<code>NA</code> when
   the server does not report it).</p>
 </div><p></p><div class="section">
-<h4 id="examples-9">Examples<a class="anchor" aria-label="anchor" href="#examples-9"></a></h4>
+<h4 id="examples-10">Examples<a class="anchor" aria-label="anchor" href="#examples-10"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">replace_msg</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">4</span>, message <span class="op">=</span> <span class="va">new_draft</span>, folder <span class="op">=</span> <span class="st">"Drafts"</span>,</span>
 <span>                flags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seen"</span>, <span class="st">"Draft"</span><span class="op">)</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -1146,12 +1172,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-11">Returns<a class="anchor" aria-label="anchor" href="#returns-11"></a></h4>
+<h4 id="returns-12">Returns<a class="anchor" aria-label="anchor" href="#returns-12"></a></h4>
 <p>A <code>data.frame</code> with the columns <code>id</code>,
   <code>emailid</code>, and <code>threadid</code> (<code>NA</code> when the server has
   no thread for the message).</p>
 </div><p></p><div class="section">
-<h4 id="examples-10">Examples<a class="anchor" aria-label="anchor" href="#examples-10"></a></h4>
+<h4 id="examples-11">Examples<a class="anchor" aria-label="anchor" href="#examples-11"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">fetch_objectid</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1181,12 +1207,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-12">Returns<a class="anchor" aria-label="anchor" href="#returns-12"></a></h4>
+<h4 id="returns-13">Returns<a class="anchor" aria-label="anchor" href="#returns-13"></a></h4>
 <p>A <code>data.frame</code> with the columns <code>from</code> and
   <code>to</code>: the first (highest) and last (lowest) UID of each batch,
   in server order (most recent batch first).</p>
 </div><p></p><div class="section">
-<h4 id="examples-11">Examples<a class="anchor" aria-label="anchor" href="#examples-11"></a></h4>
+<h4 id="examples-12">Examples<a class="anchor" aria-label="anchor" href="#examples-12"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">batches</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">uid_batches</span><span class="op">(</span>batch_size <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1231,11 +1257,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-13">Returns<a class="anchor" aria-label="anchor" href="#returns-13"></a></h4>
+<h4 id="returns-14">Returns<a class="anchor" aria-label="anchor" href="#returns-14"></a></h4>
 <p>A <code>data.frame</code> with one row per matching message:
   <code>mailbox</code>, <code>uidvalidity</code>, and <code>uid</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-12">Examples<a class="anchor" aria-label="anchor" href="#examples-12"></a></h4>
+<h4 id="examples-13">Examples<a class="anchor" aria-label="anchor" href="#examples-13"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">esearch_multi</span><span class="op">(</span>mailboxes <span class="op">=</span> <span class="st">"personal"</span>, criteria <span class="op">=</span> <span class="st">"UNSEEN"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1264,10 +1290,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-14">Returns<a class="anchor" aria-label="anchor" href="#returns-14"></a></h4>
+<h4 id="returns-15">Returns<a class="anchor" aria-label="anchor" href="#returns-15"></a></h4>
 <p>Invisibly, <code>TRUE</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-13">Examples<a class="anchor" aria-label="anchor" href="#examples-13"></a></h4>
+<h4 id="examples-14">Examples<a class="anchor" aria-label="anchor" href="#examples-14"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">unauthenticate</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1297,11 +1323,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-15">Returns<a class="anchor" aria-label="anchor" href="#returns-15"></a></h4>
+<h4 id="returns-16">Returns<a class="anchor" aria-label="anchor" href="#returns-16"></a></h4>
 <p>A <code>character</code> vector: the supported languages (when
   listing) or the language the server switched to.</p>
 </div><p></p><div class="section">
-<h4 id="examples-14">Examples<a class="anchor" aria-label="anchor" href="#examples-14"></a></h4>
+<h4 id="examples-15">Examples<a class="anchor" aria-label="anchor" href="#examples-15"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">language</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">language</span><span class="op">(</span><span class="st">"pt-BR"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -1332,10 +1358,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-16">Returns<a class="anchor" aria-label="anchor" href="#returns-16"></a></h4>
+<h4 id="returns-17">Returns<a class="anchor" aria-label="anchor" href="#returns-17"></a></h4>
 <p>A <code>character</code> string with the comparator in use.</p>
 </div><p></p><div class="section">
-<h4 id="examples-15">Examples<a class="anchor" aria-label="anchor" href="#examples-15"></a></h4>
+<h4 id="examples-16">Examples<a class="anchor" aria-label="anchor" href="#examples-16"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">comparator</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1383,11 +1409,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-17">Returns<a class="anchor" aria-label="anchor" href="#returns-17"></a></h4>
+<h4 id="returns-18">Returns<a class="anchor" aria-label="anchor" href="#returns-18"></a></h4>
 <p>A <code>character</code> vector with the authorized URL(s) returned
   by the server.</p>
 </div><p></p><div class="section">
-<h4 id="examples-16">Examples<a class="anchor" aria-label="anchor" href="#examples-16"></a></h4>
+<h4 id="examples-17">Examples<a class="anchor" aria-label="anchor" href="#examples-17"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">genurlauth</span><span class="op">(</span><span class="fu"><a href="../reference/imap_url.html">imap_url</a></span><span class="op">(</span><span class="st">"INBOX"</span>, uid <span class="op">=</span> <span class="fl">20</span>, section <span class="op">=</span> <span class="st">"1.2"</span><span class="op">)</span>,</span>
 <span>               access <span class="op">=</span> <span class="st">"submit+fred"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -1422,10 +1448,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-18">Returns<a class="anchor" aria-label="anchor" href="#returns-18"></a></h4>
+<h4 id="returns-19">Returns<a class="anchor" aria-label="anchor" href="#returns-19"></a></h4>
 <p>A named <code>list</code> of <code>raw</code> vectors, one per URL.</p>
 </div><p></p><div class="section">
-<h4 id="examples-17">Examples<a class="anchor" aria-label="anchor" href="#examples-17"></a></h4>
+<h4 id="examples-18">Examples<a class="anchor" aria-label="anchor" href="#examples-18"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">u</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">genurlauth</span><span class="op">(</span><span class="fu"><a href="../reference/imap_url.html">imap_url</a></span><span class="op">(</span><span class="st">"INBOX"</span>, uid <span class="op">=</span> <span class="fl">20</span><span class="op">)</span>, access <span class="op">=</span> <span class="st">"anonymous"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">urlfetch</span><span class="op">(</span><span class="va">u</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -1488,10 +1514,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-19">Returns<a class="anchor" aria-label="anchor" href="#returns-19"></a></h4>
+<h4 id="returns-20">Returns<a class="anchor" aria-label="anchor" href="#returns-20"></a></h4>
 <p>A <code>raw</code> vector with the converted content.</p>
 </div><p></p><div class="section">
-<h4 id="examples-18">Examples<a class="anchor" aria-label="anchor" href="#examples-18"></a></h4>
+<h4 id="examples-19">Examples<a class="anchor" aria-label="anchor" href="#examples-19"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">pdf</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_convert</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">2</span>, mimetype <span class="op">=</span> <span class="st">"application/pdf"</span>,</span>
 <span>                         part <span class="op">=</span> <span class="st">"3"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -1541,11 +1567,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-20">Returns<a class="anchor" aria-label="anchor" href="#returns-20"></a></h4>
+<h4 id="returns-21">Returns<a class="anchor" aria-label="anchor" href="#returns-21"></a></h4>
 <p>A <code>data.frame</code> with one row per annotation:
   <code>id</code>, <code>entry</code>, <code>attribute</code>, and <code>value</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-19">Examples<a class="anchor" aria-label="anchor" href="#examples-19"></a></h4>
+<h4 id="examples-20">Examples<a class="anchor" aria-label="anchor" href="#examples-20"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">fetch_annotation</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1596,10 +1622,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-21">Returns<a class="anchor" aria-label="anchor" href="#returns-21"></a></h4>
+<h4 id="returns-22">Returns<a class="anchor" aria-label="anchor" href="#returns-22"></a></h4>
 <p>Invisibly, <code>TRUE</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-20">Examples<a class="anchor" aria-label="anchor" href="#examples-20"></a></h4>
+<h4 id="examples-21">Examples<a class="anchor" aria-label="anchor" href="#examples-21"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">store_annotation</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">1</span>, entry <span class="op">=</span> <span class="st">"/comment"</span>,</span>
 <span>                     values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"value.priv"</span> <span class="op">=</span> <span class="st">"check this one"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -1674,11 +1700,11 @@ command. Default is <code>1</code>.</p></dd>
     (CONDSTORE servers)</td></tr><tr><td>any field, with <code>%in%</code></td><td><code>field %in% c(v1, v2, ...)</code></td><td>an <code>OR</code> chain over the field's key</td></tr></table><p>Dates accept <code>"YYYY-MM-DD"</code>, <code>"DD-Mon-YYYY"</code>, or
 <code>Date</code> values, exact at the protocol's day granularity.</p>
 </div><p></p><div class="section">
-<h4 id="returns-22">Returns<a class="anchor" aria-label="anchor" href="#returns-22"></a></h4>
+<h4 id="returns-23">Returns<a class="anchor" aria-label="anchor" href="#returns-23"></a></h4>
 <p>A <code>numeric vector</code> with the matching message ids, as
   in <code><a href="https://rdrr.io/r/base/search.html" class="external-link">search()</a></code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-21">Examples<a class="anchor" aria-label="anchor" href="#examples-21"></a></h4>
+<h4 id="examples-22">Examples<a class="anchor" aria-label="anchor" href="#examples-22"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span><span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="op">(</span><span class="va">subject</span> <span class="op">==</span> <span class="st">"budget"</span> <span class="op">|</span> <span class="st">"budget 3"</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">flag</span> <span class="op">!=</span> <span class="st">"SEEN"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="va">sent</span> <span class="op">&gt;=</span> <span class="st">"2001-10-01"</span> <span class="op">&amp;</span> <span class="va">size</span> <span class="op">&gt;</span> <span class="fl">5e6</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -1701,10 +1727,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-23">Returns<a class="anchor" aria-label="anchor" href="#returns-23"></a></h4>
+<h4 id="returns-24">Returns<a class="anchor" aria-label="anchor" href="#returns-24"></a></h4>
 <p>A character <code>vector</code> containing the server's IMAP capabilities.</p>
 </div><p></p><div class="section">
-<h4 id="examples-22">Examples<a class="anchor" aria-label="anchor" href="#examples-22"></a></h4>
+<h4 id="examples-23">Examples<a class="anchor" aria-label="anchor" href="#examples-23"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">cap</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">list_server_capabilities</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">cap</span></span></code></pre></div><p></p></div>
 </div>
@@ -1735,11 +1761,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-24">Returns<a class="anchor" aria-label="anchor" href="#returns-24"></a></h4>
+<h4 id="returns-25">Returns<a class="anchor" aria-label="anchor" href="#returns-25"></a></h4>
 <p>A <code>character</code> vector with the extensions the server
   confirmed as enabled (possibly empty).</p>
 </div><p></p><div class="section">
-<h4 id="examples-23">Examples<a class="anchor" aria-label="anchor" href="#examples-23"></a></h4>
+<h4 id="examples-24">Examples<a class="anchor" aria-label="anchor" href="#examples-24"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">enable</span><span class="op">(</span><span class="st">"CONDSTORE"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1762,13 +1788,13 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-25">Returns<a class="anchor" aria-label="anchor" href="#returns-25"></a></h4>
+<h4 id="returns-26">Returns<a class="anchor" aria-label="anchor" href="#returns-26"></a></h4>
 <p>A named <code>list</code> with elements <code>personal</code>,
   <code>other_users</code> and <code>shared</code>, each a <code>data.frame</code> with
   <code>prefix</code> and <code>delimiter</code> columns, or <code>NULL</code> when the
   server returns <code>NIL</code> for that component.</p>
 </div><p></p><div class="section">
-<h4 id="examples-24">Examples<a class="anchor" aria-label="anchor" href="#examples-24"></a></h4>
+<h4 id="examples-25">Examples<a class="anchor" aria-label="anchor" href="#examples-25"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">namespace</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1796,11 +1822,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-26">Returns<a class="anchor" aria-label="anchor" href="#returns-26"></a></h4>
+<h4 id="returns-27">Returns<a class="anchor" aria-label="anchor" href="#returns-27"></a></h4>
 <p>A named <code>character</code> vector with the server's id fields
   (empty when the server returns <code>NIL</code>).</p>
 </div><p></p><div class="section">
-<h4 id="examples-25">Examples<a class="anchor" aria-label="anchor" href="#examples-25"></a></h4>
+<h4 id="examples-26">Examples<a class="anchor" aria-label="anchor" href="#examples-26"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">id</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">id</span><span class="op">(</span>fields <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"mRpostman"</span>, version <span class="op">=</span> <span class="st">"1.2.1"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -1830,12 +1856,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-27">Returns<a class="anchor" aria-label="anchor" href="#returns-27"></a></h4>
+<h4 id="returns-28">Returns<a class="anchor" aria-label="anchor" href="#returns-28"></a></h4>
 <p>A <code>data.frame</code> with columns <code>quota_root</code>,
   <code>resource</code>, <code>usage</code> and <code>limit</code> (one row per resource;
   <code>STORAGE</code> is reported by the server in kibibytes).</p>
 </div><p></p><div class="section">
-<h4 id="examples-26">Examples<a class="anchor" aria-label="anchor" href="#examples-26"></a></h4>
+<h4 id="examples-27">Examples<a class="anchor" aria-label="anchor" href="#examples-27"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">get_quota_root</span><span class="op">(</span>name <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1861,11 +1887,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-28">Returns<a class="anchor" aria-label="anchor" href="#returns-28"></a></h4>
+<h4 id="returns-29">Returns<a class="anchor" aria-label="anchor" href="#returns-29"></a></h4>
 <p>A <code>data.frame</code> with columns <code>quota_root</code>,
   <code>resource</code>, <code>usage</code> and <code>limit</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-27">Examples<a class="anchor" aria-label="anchor" href="#examples-27"></a></h4>
+<h4 id="examples-28">Examples<a class="anchor" aria-label="anchor" href="#examples-28"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">get_quota</span><span class="op">(</span>quota_root <span class="op">=</span> <span class="st">""</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1899,12 +1925,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-29">Returns<a class="anchor" aria-label="anchor" href="#returns-29"></a></h4>
+<h4 id="returns-30">Returns<a class="anchor" aria-label="anchor" href="#returns-30"></a></h4>
 <p>A <code>data.frame</code> with the quota as confirmed by the server
   (columns <code>quota_root</code>, <code>resource</code>, <code>usage</code>,
   <code>limit</code>).</p>
 </div><p></p><div class="section">
-<h4 id="examples-28">Examples<a class="anchor" aria-label="anchor" href="#examples-28"></a></h4>
+<h4 id="examples-29">Examples<a class="anchor" aria-label="anchor" href="#examples-29"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">set_quota</span><span class="op">(</span>quota_root <span class="op">=</span> <span class="st">"User quota"</span>, storage <span class="op">=</span> <span class="fl">2</span> <span class="op">*</span> <span class="fl">1024</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -1952,11 +1978,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-30">Returns<a class="anchor" aria-label="anchor" href="#returns-30"></a></h4>
+<h4 id="returns-31">Returns<a class="anchor" aria-label="anchor" href="#returns-31"></a></h4>
 <p>A <code>data.frame</code> with columns <code>mailbox</code>, <code>entry</code>,
   and <code>value</code> (<code>NA</code> when the entry has no value).</p>
 </div><p></p><div class="section">
-<h4 id="examples-29">Examples<a class="anchor" aria-label="anchor" href="#examples-29"></a></h4>
+<h4 id="examples-30">Examples<a class="anchor" aria-label="anchor" href="#examples-30"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">get_metadata</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span>, entries <span class="op">=</span> <span class="st">"/private/comment"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">get_metadata</span><span class="op">(</span>folder <span class="op">=</span> <span class="cn">NULL</span>, entries <span class="op">=</span> <span class="st">"/shared/comment"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -1991,10 +2017,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-31">Returns<a class="anchor" aria-label="anchor" href="#returns-31"></a></h4>
+<h4 id="returns-32">Returns<a class="anchor" aria-label="anchor" href="#returns-32"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-30">Examples<a class="anchor" aria-label="anchor" href="#examples-30"></a></h4>
+<h4 id="examples-31">Examples<a class="anchor" aria-label="anchor" href="#examples-31"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">set_metadata</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span>, entries <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"/private/comment"</span> <span class="op">=</span> <span class="st">"reviewed"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">set_metadata</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span>, entries <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"/private/comment"</span> <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -2023,12 +2049,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-32">Returns<a class="anchor" aria-label="anchor" href="#returns-32"></a></h4>
+<h4 id="returns-33">Returns<a class="anchor" aria-label="anchor" href="#returns-33"></a></h4>
 <p>A <code>data.frame</code> with columns <code>identifier</code> (a user
   name, or a group such as <code>anyone</code>) and <code>rights</code> (a string
   of right letters, e.g. <code>"lrwstipekxa"</code>).</p>
 </div><p></p><div class="section">
-<h4 id="examples-31">Examples<a class="anchor" aria-label="anchor" href="#examples-31"></a></h4>
+<h4 id="examples-32">Examples<a class="anchor" aria-label="anchor" href="#examples-32"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">get_acl</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2067,10 +2093,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-33">Returns<a class="anchor" aria-label="anchor" href="#returns-33"></a></h4>
+<h4 id="returns-34">Returns<a class="anchor" aria-label="anchor" href="#returns-34"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-32">Examples<a class="anchor" aria-label="anchor" href="#examples-32"></a></h4>
+<h4 id="examples-33">Examples<a class="anchor" aria-label="anchor" href="#examples-33"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">set_acl</span><span class="op">(</span>name <span class="op">=</span> <span class="st">"Shared"</span>, identifier <span class="op">=</span> <span class="st">"anyone"</span>, rights <span class="op">=</span> <span class="st">"lrs"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">set_acl</span><span class="op">(</span>name <span class="op">=</span> <span class="st">"Shared"</span>, identifier <span class="op">=</span> <span class="st">"anyone"</span>, rights <span class="op">=</span> <span class="st">"+w"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -2104,10 +2130,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-34">Returns<a class="anchor" aria-label="anchor" href="#returns-34"></a></h4>
+<h4 id="returns-35">Returns<a class="anchor" aria-label="anchor" href="#returns-35"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-33">Examples<a class="anchor" aria-label="anchor" href="#examples-33"></a></h4>
+<h4 id="examples-34">Examples<a class="anchor" aria-label="anchor" href="#examples-34"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">delete_acl</span><span class="op">(</span>name <span class="op">=</span> <span class="st">"Shared"</span>, identifier <span class="op">=</span> <span class="st">"anyone"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2140,12 +2166,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-35">Returns<a class="anchor" aria-label="anchor" href="#returns-35"></a></h4>
+<h4 id="returns-36">Returns<a class="anchor" aria-label="anchor" href="#returns-36"></a></h4>
 <p>A <code>list</code> with <code>required</code> (the rights the identifier
   always has) and <code>optional</code> (a <code>character</code> vector with the
   sets of rights that may be granted).</p>
 </div><p></p><div class="section">
-<h4 id="examples-34">Examples<a class="anchor" aria-label="anchor" href="#examples-34"></a></h4>
+<h4 id="examples-35">Examples<a class="anchor" aria-label="anchor" href="#examples-35"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">list_rights</span><span class="op">(</span>name <span class="op">=</span> <span class="st">"INBOX"</span>, identifier <span class="op">=</span> <span class="st">"anyone"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2174,10 +2200,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-36">Returns<a class="anchor" aria-label="anchor" href="#returns-36"></a></h4>
+<h4 id="returns-37">Returns<a class="anchor" aria-label="anchor" href="#returns-37"></a></h4>
 <p>A <code>character</code> string of right letters.</p>
 </div><p></p><div class="section">
-<h4 id="examples-35">Examples<a class="anchor" aria-label="anchor" href="#examples-35"></a></h4>
+<h4 id="examples-36">Examples<a class="anchor" aria-label="anchor" href="#examples-36"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">my_rights</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2200,10 +2226,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-37">Returns<a class="anchor" aria-label="anchor" href="#returns-37"></a></h4>
+<h4 id="returns-38">Returns<a class="anchor" aria-label="anchor" href="#returns-38"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-36">Examples<a class="anchor" aria-label="anchor" href="#examples-36"></a></h4>
+<h4 id="examples-37">Examples<a class="anchor" aria-label="anchor" href="#examples-37"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">noop</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2227,10 +2253,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-38">Returns<a class="anchor" aria-label="anchor" href="#returns-38"></a></h4>
+<h4 id="returns-39">Returns<a class="anchor" aria-label="anchor" href="#returns-39"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-37">Examples<a class="anchor" aria-label="anchor" href="#examples-37"></a></h4>
+<h4 id="examples-38">Examples<a class="anchor" aria-label="anchor" href="#examples-38"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">check</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -2258,14 +2284,14 @@ its attributes instead of the root/children list. Requires the server
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-39">Returns<a class="anchor" aria-label="anchor" href="#returns-39"></a></h4>
+<h4 id="returns-40">Returns<a class="anchor" aria-label="anchor" href="#returns-40"></a></h4>
 <p>A <code>list</code> containing the mail folder names and their inherent
   structure or, with <code>detailed = TRUE</code>, a <code>data.frame</code> with
   columns <code>folder</code>, <code>delimiter</code>, <code>attributes</code>,
   <code>selectable</code>, <code>has_children</code>, <code>subscribed</code>, and
   <code>special_use</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-38">Examples<a class="anchor" aria-label="anchor" href="#examples-38"></a></h4>
+<h4 id="examples-39">Examples<a class="anchor" aria-label="anchor" href="#examples-39"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">folders</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">list_mail_folders</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">folders</span></span></code></pre></div><p></p></div>
 </div>
@@ -2289,11 +2315,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-40">Returns<a class="anchor" aria-label="anchor" href="#returns-40"></a></h4>
+<h4 id="returns-41">Returns<a class="anchor" aria-label="anchor" href="#returns-41"></a></h4>
 <p>A <code>list</code> containing the subscribed mail folder names and
   their inherent structure.</p>
 </div><p></p><div class="section">
-<h4 id="examples-39">Examples<a class="anchor" aria-label="anchor" href="#examples-39"></a></h4>
+<h4 id="examples-40">Examples<a class="anchor" aria-label="anchor" href="#examples-40"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">subscribed</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">list_subscribed_folders</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">subscribed</span></span></code></pre></div><p></p></div>
 </div>
@@ -2326,12 +2352,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-41">Returns<a class="anchor" aria-label="anchor" href="#returns-41"></a></h4>
+<h4 id="returns-42">Returns<a class="anchor" aria-label="anchor" href="#returns-42"></a></h4>
 <p>A <code>data.frame</code> with the column <code>folder</code> followed by one
   numeric column per requested item (<code>NA</code> for folders that cannot
   be selected).</p>
 </div><p></p><div class="section">
-<h4 id="examples-40">Examples<a class="anchor" aria-label="anchor" href="#examples-40"></a></h4>
+<h4 id="examples-41">Examples<a class="anchor" aria-label="anchor" href="#examples-41"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">list_folders_status</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">list_folders_status</span><span class="op">(</span>items <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MESSAGES"</span>, <span class="st">"UNSEEN"</span>, <span class="st">"UIDNEXT"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -2356,11 +2382,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-42">Returns<a class="anchor" aria-label="anchor" href="#returns-42"></a></h4>
+<h4 id="returns-43">Returns<a class="anchor" aria-label="anchor" href="#returns-43"></a></h4>
 <p>A <code>data.frame</code> with columns <code>folder</code> and
   <code>special_use</code> (one row per folder/attribute).</p>
 </div><p></p><div class="section">
-<h4 id="examples-41">Examples<a class="anchor" aria-label="anchor" href="#examples-41"></a></h4>
+<h4 id="examples-42">Examples<a class="anchor" aria-label="anchor" href="#examples-42"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">list_special_use_folders</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2404,11 +2430,11 @@ modification sequences in this session. The folder's
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-43">Returns<a class="anchor" aria-label="anchor" href="#returns-43"></a></h4>
+<h4 id="returns-44">Returns<a class="anchor" aria-label="anchor" href="#returns-44"></a></h4>
 <p>A <code>list</code> containing the mail folder names and their inherent
   structure.</p>
 </div><p></p><div class="section">
-<h4 id="examples-42">Examples<a class="anchor" aria-label="anchor" href="#examples-42"></a></h4>
+<h4 id="examples-43">Examples<a class="anchor" aria-label="anchor" href="#examples-43"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2453,14 +2479,14 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-44">Returns<a class="anchor" aria-label="anchor" href="#returns-44"></a></h4>
+<h4 id="returns-45">Returns<a class="anchor" aria-label="anchor" href="#returns-45"></a></h4>
 <p>A <code>list</code> with <code>vanished</code> (an integer vector of
   expunged UIDs), <code>changed</code> (a <code>data.frame</code> with <code>seq</code>,
   <code>uid</code>, <code>flags</code>, <code>modseq</code>), <code>highestmodseq</code>,
   <code>uidvalidity</code>, <code>uidnext</code>, and <code>exists</code>. The folder
   is left selected.</p>
 </div><p></p><div class="section">
-<h4 id="examples-43">Examples<a class="anchor" aria-label="anchor" href="#examples-43"></a></h4>
+<h4 id="examples-44">Examples<a class="anchor" aria-label="anchor" href="#examples-44"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">st</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">status</span><span class="op">(</span><span class="st">"INBOX"</span>, items <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"UIDVALIDITY"</span>, <span class="st">"HIGHESTMODSEQ"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co"># ... later:</span></span>
 <span><span class="va">delta</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">resync_folder</span><span class="op">(</span><span class="st">"INBOX"</span>, uidvalidity <span class="op">=</span> <span class="va">st</span><span class="op">[[</span><span class="st">"UIDVALIDITY"</span><span class="op">]</span><span class="op">]</span>,</span>
@@ -2495,13 +2521,13 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-45">Returns<a class="anchor" aria-label="anchor" href="#returns-45"></a></h4>
+<h4 id="returns-46">Returns<a class="anchor" aria-label="anchor" href="#returns-46"></a></h4>
 <p>A <code>list</code> with <code>vanished</code> (an integer vector of UIDs,
   empty unless <code>vanished = TRUE</code>) and <code>changed</code> (a
   <code>data.frame</code> with <code>seq</code>, <code>uid</code>, <code>flags</code>,
   <code>modseq</code>).</p>
 </div><p></p><div class="section">
-<h4 id="examples-44">Examples<a class="anchor" aria-label="anchor" href="#examples-44"></a></h4>
+<h4 id="examples-45">Examples<a class="anchor" aria-label="anchor" href="#examples-45"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span><span class="st">"INBOX"</span>, condstore <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">last</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="va">con_params</span><span class="op">$</span><span class="va">highestmodseq</span></span>
 <span><span class="co"># ... later in the session:</span></span>
@@ -2526,10 +2552,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-46">Returns<a class="anchor" aria-label="anchor" href="#returns-46"></a></h4>
+<h4 id="returns-47">Returns<a class="anchor" aria-label="anchor" href="#returns-47"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-45">Examples<a class="anchor" aria-label="anchor" href="#examples-45"></a></h4>
+<h4 id="examples-46">Examples<a class="anchor" aria-label="anchor" href="#examples-46"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span><span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">close_folder</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -2552,10 +2578,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-47">Returns<a class="anchor" aria-label="anchor" href="#returns-47"></a></h4>
+<h4 id="returns-48">Returns<a class="anchor" aria-label="anchor" href="#returns-48"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-46">Examples<a class="anchor" aria-label="anchor" href="#examples-46"></a></h4>
+<h4 id="examples-47">Examples<a class="anchor" aria-label="anchor" href="#examples-47"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span><span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">unselect_folder</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -2584,11 +2610,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-48">Returns<a class="anchor" aria-label="anchor" href="#returns-48"></a></h4>
+<h4 id="returns-49">Returns<a class="anchor" aria-label="anchor" href="#returns-49"></a></h4>
 <p>A <code>vector</code> (with names <code>"EXISTS"</code> and <code>"RECENT"</code>)
   containing the number of messages in each category.</p>
 </div><p></p><div class="section">
-<h4 id="examples-47">Examples<a class="anchor" aria-label="anchor" href="#examples-47"></a></h4>
+<h4 id="examples-48">Examples<a class="anchor" aria-label="anchor" href="#examples-48"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">examine_folder</span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
@@ -2635,10 +2661,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-49">Returns<a class="anchor" aria-label="anchor" href="#returns-49"></a></h4>
+<h4 id="returns-50">Returns<a class="anchor" aria-label="anchor" href="#returns-50"></a></h4>
 <p>A named <code>numeric</code> vector with the requested status counts.</p>
 </div><p></p><div class="section">
-<h4 id="examples-48">Examples<a class="anchor" aria-label="anchor" href="#examples-48"></a></h4>
+<h4 id="examples-49">Examples<a class="anchor" aria-label="anchor" href="#examples-49"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">status</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># or, for the selected folder and specific items only:</span></span>
@@ -2685,10 +2711,10 @@ server capability).</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-50">Returns<a class="anchor" aria-label="anchor" href="#returns-50"></a></h4>
+<h4 id="returns-51">Returns<a class="anchor" aria-label="anchor" href="#returns-51"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-49">Examples<a class="anchor" aria-label="anchor" href="#examples-49"></a></h4>
+<h4 id="examples-50">Examples<a class="anchor" aria-label="anchor" href="#examples-50"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">create_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"New Folder Name"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2735,10 +2761,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-51">Returns<a class="anchor" aria-label="anchor" href="#returns-51"></a></h4>
+<h4 id="returns-52">Returns<a class="anchor" aria-label="anchor" href="#returns-52"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-50">Examples<a class="anchor" aria-label="anchor" href="#examples-50"></a></h4>
+<h4 id="examples-51">Examples<a class="anchor" aria-label="anchor" href="#examples-51"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"Folder A"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">rename_folder</span><span class="op">(</span>new_name <span class="op">=</span> <span class="st">"Folder B"</span><span class="op">)</span></span>
 <span><span class="co"># or directly:</span></span>
@@ -2772,10 +2798,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-52">Returns<a class="anchor" aria-label="anchor" href="#returns-52"></a></h4>
+<h4 id="returns-53">Returns<a class="anchor" aria-label="anchor" href="#returns-53"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-51">Examples<a class="anchor" aria-label="anchor" href="#examples-51"></a></h4>
+<h4 id="examples-52">Examples<a class="anchor" aria-label="anchor" href="#examples-52"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">delete_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"Folder to remove"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2812,10 +2838,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-53">Returns<a class="anchor" aria-label="anchor" href="#returns-53"></a></h4>
+<h4 id="returns-54">Returns<a class="anchor" aria-label="anchor" href="#returns-54"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-52">Examples<a class="anchor" aria-label="anchor" href="#examples-52"></a></h4>
+<h4 id="examples-53">Examples<a class="anchor" aria-label="anchor" href="#examples-53"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">subscribe_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2852,10 +2878,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-54">Returns<a class="anchor" aria-label="anchor" href="#returns-54"></a></h4>
+<h4 id="returns-55">Returns<a class="anchor" aria-label="anchor" href="#returns-55"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-53">Examples<a class="anchor" aria-label="anchor" href="#examples-53"></a></h4>
+<h4 id="examples-54">Examples<a class="anchor" aria-label="anchor" href="#examples-54"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">unsubscribe_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
 
@@ -2875,10 +2901,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-55">Returns<a class="anchor" aria-label="anchor" href="#returns-55"></a></h4>
+<h4 id="returns-56">Returns<a class="anchor" aria-label="anchor" href="#returns-56"></a></h4>
 <p><code>TRUE</code> in case the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-54">Examples<a class="anchor" aria-label="anchor" href="#examples-54"></a></h4>
+<h4 id="examples-55">Examples<a class="anchor" aria-label="anchor" href="#examples-55"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">list_flags</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -2940,14 +2966,14 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-56">Returns<a class="anchor" aria-label="anchor" href="#returns-56"></a></h4>
+<h4 id="returns-57">Returns<a class="anchor" aria-label="anchor" href="#returns-57"></a></h4>
 <p>An <code>integer</code> vector of message ids in the server-provided
   (sorted) order. The server answers in one line carrying every id;
   when that line is longer than libcurl accepts (a folder with tens of
   thousands of messages), the command is transparently re-issued on
   the raw-socket connection, which has no such limit.</p>
 </div><p></p><div class="section">
-<h4 id="examples-55">Examples<a class="anchor" aria-label="anchor" href="#examples-55"></a></h4>
+<h4 id="examples-56">Examples<a class="anchor" aria-label="anchor" href="#examples-56"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span><span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">sort</span><span class="op">(</span>by <span class="op">=</span> <span class="st">"DATE"</span>, reverse <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -2994,14 +3020,14 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-57">Returns<a class="anchor" aria-label="anchor" href="#returns-57"></a></h4>
+<h4 id="returns-58">Returns<a class="anchor" aria-label="anchor" href="#returns-58"></a></h4>
 <p>A <code>list</code> of <code>integer</code> vectors, one per top-level thread.
   The server answers in one line carrying every id; when that line is
   longer than libcurl accepts (a folder with tens of thousands of
   messages), the command is transparently re-issued on the raw-socket
   connection, which has no such limit.</p>
 </div><p></p><div class="section">
-<h4 id="examples-56">Examples<a class="anchor" aria-label="anchor" href="#examples-56"></a></h4>
+<h4 id="examples-57">Examples<a class="anchor" aria-label="anchor" href="#examples-57"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span><span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">thread</span><span class="op">(</span>algorithm <span class="op">=</span> <span class="st">"REFERENCES"</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -3051,8 +3077,7 @@ life cycle of a message in a mail folder.</p></dd>
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3071,13 +3096,13 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-58">Returns<a class="anchor" aria-label="anchor" href="#returns-58"></a></h4>
+<h4 id="returns-59">Returns<a class="anchor" aria-label="anchor" href="#returns-59"></a></h4>
 <p>A <code>numeric vector</code> with the ids of the messages that match
   the search, or <code>integer(0)</code> when none does. With
   <code>save = TRUE</code> the result set is also kept on the server
   (SEARCHRES) and returned invisibly.</p>
 </div><p></p><div class="section">
-<h4 id="examples-57">Examples<a class="anchor" aria-label="anchor" href="#examples-57"></a></h4>
+<h4 id="examples-58">Examples<a class="anchor" aria-label="anchor" href="#examples-58"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># ex1</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search</span><span class="op">(</span><span class="fu"><a href="../reference/OR.html">OR</a></span><span class="op">(</span><span class="fu"><a href="../reference/before.html">before</a></span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"17-Apr-2015"</span><span class="op">)</span>,</span>
@@ -3133,8 +3158,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3145,10 +3169,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-59">Returns<a class="anchor" aria-label="anchor" href="#returns-59"></a></h4>
+<h4 id="returns-60">Returns<a class="anchor" aria-label="anchor" href="#returns-60"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-58">Examples<a class="anchor" aria-label="anchor" href="#examples-58"></a></h4>
+<h4 id="examples-59">Examples<a class="anchor" aria-label="anchor" href="#examples-59"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="co"># search for messages with size larger than 512Kb</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_larger_than</span><span class="op">(</span>size <span class="op">=</span> <span class="fl">512000</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -3197,8 +3221,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3209,10 +3232,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-60">Returns<a class="anchor" aria-label="anchor" href="#returns-60"></a></h4>
+<h4 id="returns-61">Returns<a class="anchor" aria-label="anchor" href="#returns-61"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-59">Examples<a class="anchor" aria-label="anchor" href="#examples-59"></a></h4>
+<h4 id="examples-60">Examples<a class="anchor" aria-label="anchor" href="#examples-60"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for messages with size smaller than 512Kb</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_smaller_than</span><span class="op">(</span>size <span class="op">=</span> <span class="fl">512000</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -3263,8 +3286,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3275,10 +3297,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-61">Returns<a class="anchor" aria-label="anchor" href="#returns-61"></a></h4>
+<h4 id="returns-62">Returns<a class="anchor" aria-label="anchor" href="#returns-62"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-60">Examples<a class="anchor" aria-label="anchor" href="#examples-60"></a></h4>
+<h4 id="examples-61">Examples<a class="anchor" aria-label="anchor" href="#examples-61"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for messages with date before "02-Jan-2020", presenting the</span></span>
 <span><span class="co"># .. results as unique identifiers (UID)</span></span>
@@ -3330,8 +3352,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3342,10 +3363,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-62">Returns<a class="anchor" aria-label="anchor" href="#returns-62"></a></h4>
+<h4 id="returns-63">Returns<a class="anchor" aria-label="anchor" href="#returns-63"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-61">Examples<a class="anchor" aria-label="anchor" href="#examples-61"></a></h4>
+<h4 id="examples-62">Examples<a class="anchor" aria-label="anchor" href="#examples-62"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for messages with date since "02-Jan-2020", presenting the</span></span>
 <span><span class="co"># .. results as unique identifiers (UID)</span></span>
@@ -3397,8 +3418,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3409,10 +3429,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-63">Returns<a class="anchor" aria-label="anchor" href="#returns-63"></a></h4>
+<h4 id="returns-64">Returns<a class="anchor" aria-label="anchor" href="#returns-64"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-62">Examples<a class="anchor" aria-label="anchor" href="#examples-62"></a></h4>
+<h4 id="examples-63">Examples<a class="anchor" aria-label="anchor" href="#examples-63"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for messages received on date "02-Jan-2020", presenting the</span></span>
 <span><span class="co">#... results as unique identifiers (UID)</span></span>
@@ -3470,8 +3490,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3482,10 +3501,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-64">Returns<a class="anchor" aria-label="anchor" href="#returns-64"></a></h4>
+<h4 id="returns-65">Returns<a class="anchor" aria-label="anchor" href="#returns-65"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-63">Examples<a class="anchor" aria-label="anchor" href="#examples-63"></a></h4>
+<h4 id="examples-64">Examples<a class="anchor" aria-label="anchor" href="#examples-64"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for all messages in the mail folder, EXCEPT (negate = TRUE) by</span></span>
 <span><span class="co">#... those received between the dates "02-Jan-2020" and "22-Mar-2020"</span></span>
@@ -3539,8 +3558,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3551,10 +3569,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-65">Returns<a class="anchor" aria-label="anchor" href="#returns-65"></a></h4>
+<h4 id="returns-66">Returns<a class="anchor" aria-label="anchor" href="#returns-66"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-64">Examples<a class="anchor" aria-label="anchor" href="#examples-64"></a></h4>
+<h4 id="examples-65">Examples<a class="anchor" aria-label="anchor" href="#examples-65"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="co"># search for messages with date before "02-Jan-2020", presenting the</span></span>
 <span><span class="co"># .. results as unique identifiers (UID)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_sent_before</span><span class="op">(</span>date <span class="op">=</span> <span class="st">"02-Jan-2020"</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -3605,8 +3623,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3617,10 +3634,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-66">Returns<a class="anchor" aria-label="anchor" href="#returns-66"></a></h4>
+<h4 id="returns-67">Returns<a class="anchor" aria-label="anchor" href="#returns-67"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-65">Examples<a class="anchor" aria-label="anchor" href="#examples-65"></a></h4>
+<h4 id="examples-66">Examples<a class="anchor" aria-label="anchor" href="#examples-66"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="co"># search for messages with date before "02-Jan-2020", presenting the</span></span>
 <span><span class="co"># .. results as unique identifiers (UID)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_sent_since</span><span class="op">(</span>date <span class="op">=</span> <span class="st">"02-Jan-2020"</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -3671,8 +3688,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3683,10 +3699,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-67">Returns<a class="anchor" aria-label="anchor" href="#returns-67"></a></h4>
+<h4 id="returns-68">Returns<a class="anchor" aria-label="anchor" href="#returns-68"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-66">Examples<a class="anchor" aria-label="anchor" href="#examples-66"></a></h4>
+<h4 id="examples-67">Examples<a class="anchor" aria-label="anchor" href="#examples-67"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for messages received on date "02-Jan-2020", presenting the</span></span>
 <span><span class="co">#... results as unique identifiers (UID)</span></span>
@@ -3744,8 +3760,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3756,10 +3771,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-68">Returns<a class="anchor" aria-label="anchor" href="#returns-68"></a></h4>
+<h4 id="returns-69">Returns<a class="anchor" aria-label="anchor" href="#returns-69"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-67">Examples<a class="anchor" aria-label="anchor" href="#examples-67"></a></h4>
+<h4 id="examples-68">Examples<a class="anchor" aria-label="anchor" href="#examples-68"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for all messages in the mail folder, EXCEPT (negate = TRUE) by</span></span>
 <span><span class="co">#... those received between the dates "02-Jan-2020" and "22-Mar-2020"</span></span>
@@ -3807,8 +3822,7 @@ life cycle of a message in a mail folder.</p></dd>
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3819,10 +3833,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-69">Returns<a class="anchor" aria-label="anchor" href="#returns-69"></a></h4>
+<h4 id="returns-70">Returns<a class="anchor" aria-label="anchor" href="#returns-70"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-68">Examples<a class="anchor" aria-label="anchor" href="#examples-68"></a></h4>
+<h4 id="examples-69">Examples<a class="anchor" aria-label="anchor" href="#examples-69"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for all messages in the mail folder that are marked as "SEEN" AND</span></span>
 <span><span class="co">#.. "ANSWERED"</span></span>
@@ -3873,8 +3887,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3885,10 +3898,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-70">Returns<a class="anchor" aria-label="anchor" href="#returns-70"></a></h4>
+<h4 id="returns-71">Returns<a class="anchor" aria-label="anchor" href="#returns-71"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-69">Examples<a class="anchor" aria-label="anchor" href="#examples-69"></a></h4>
+<h4 id="examples-70">Examples<a class="anchor" aria-label="anchor" href="#examples-70"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for all messages received in the last hour (not older than 3600 seconds)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_older_than</span><span class="op">(</span>seconds <span class="op">=</span> <span class="fl">3600</span>, negate <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -3938,8 +3951,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -3950,10 +3962,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-71">Returns<a class="anchor" aria-label="anchor" href="#returns-71"></a></h4>
+<h4 id="returns-72">Returns<a class="anchor" aria-label="anchor" href="#returns-72"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-70">Examples<a class="anchor" aria-label="anchor" href="#examples-70"></a></h4>
+<h4 id="examples-71">Examples<a class="anchor" aria-label="anchor" href="#examples-71"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for all messages received in the last hour (younger than 3600 seconds)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_younger_than</span><span class="op">(</span>seconds <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -4008,8 +4020,7 @@ to list the flags in a selected mail folder. Default is <code>NULL</code>.</p></
 <code>ESEARCH</code> capability, it can be used to optimize search results. It
 will condense the results: instead of writing down the whole sequences of messages'
 ids, such as <code>{1 2 3 4 5}</code>, it will be presented as <code>{1:5}</code>,
-which decreases transmission costs. This argument can be used along with
-<code>buffersize</code> to avoid results stripping. Check if your IMAP server
+which decreases transmission costs. Check if your IMAP server
 supports <code>ESEARCH</code> with
 <a href="#method-list_server_capabilities"><code>ImapCon$list_server_capabilities()</code></a>.</p></dd>
 
@@ -4020,10 +4031,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-72">Returns<a class="anchor" aria-label="anchor" href="#returns-72"></a></h4>
+<h4 id="returns-73">Returns<a class="anchor" aria-label="anchor" href="#returns-73"></a></h4>
 <p>A <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-71">Examples<a class="anchor" aria-label="anchor" href="#examples-71"></a></h4>
+<h4 id="examples-72">Examples<a class="anchor" aria-label="anchor" href="#examples-72"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># search for messages with "@k-state.edu" in the FROM field</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -4096,11 +4107,11 @@ is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-73">Returns<a class="anchor" aria-label="anchor" href="#returns-73"></a></h4>
+<h4 id="returns-74">Returns<a class="anchor" aria-label="anchor" href="#returns-74"></a></h4>
 <p>A <code>list</code> with the fetch contents or a logical if
   <code>write_to_disk = TRUE</code> and <code>keep_in_mem = FALSE</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-72">Examples<a class="anchor" aria-label="anchor" href="#examples-72"></a></h4>
+<h4 id="examples-73">Examples<a class="anchor" aria-label="anchor" href="#examples-73"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># do a search and fetch the results (saving to disk) using the pipe</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -4185,11 +4196,11 @@ is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-74">Returns<a class="anchor" aria-label="anchor" href="#returns-74"></a></h4>
+<h4 id="returns-75">Returns<a class="anchor" aria-label="anchor" href="#returns-75"></a></h4>
 <p>A <code>list</code> with the fetch contents or a logical if
   <code>write_to_disk = TRUE</code> and <code>keep_in_mem = FALSE</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-73">Examples<a class="anchor" aria-label="anchor" href="#examples-73"></a></h4>
+<h4 id="examples-74">Examples<a class="anchor" aria-label="anchor" href="#examples-74"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># do a search and fetch the results (also saving to disk) using the pipe</span></span>
 <span><span class="va">out</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"CC"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -4267,11 +4278,11 @@ with it only the messages modified after that sequence are returned
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-75">Returns<a class="anchor" aria-label="anchor" href="#returns-75"></a></h4>
+<h4 id="returns-76">Returns<a class="anchor" aria-label="anchor" href="#returns-76"></a></h4>
 <p>A <code>list</code> with the fetch contents or a logical if
   <code>write_to_disk = TRUE</code> and <code>keep_in_mem = FALSE</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-74">Examples<a class="anchor" aria-label="anchor" href="#examples-74"></a></h4>
+<h4 id="examples-75">Examples<a class="anchor" aria-label="anchor" href="#examples-75"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># do a search and fetch the results using the pipe</span></span>
 <span><span class="va">out</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -4309,11 +4320,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-76">Returns<a class="anchor" aria-label="anchor" href="#returns-76"></a></h4>
+<h4 id="returns-77">Returns<a class="anchor" aria-label="anchor" href="#returns-77"></a></h4>
 <p>A named <code>character</code> vector with one preview per message
   (<code>NA</code> when the server has none).</p>
 </div><p></p><div class="section">
-<h4 id="examples-75">Examples<a class="anchor" aria-label="anchor" href="#examples-75"></a></h4>
+<h4 id="examples-76">Examples<a class="anchor" aria-label="anchor" href="#examples-76"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_flag</span><span class="op">(</span><span class="st">"UNSEEN"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_preview</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -4345,13 +4356,13 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-77">Returns<a class="anchor" aria-label="anchor" href="#returns-77"></a></h4>
+<h4 id="returns-78">Returns<a class="anchor" aria-label="anchor" href="#returns-78"></a></h4>
 <p>A <code>data.frame</code> with one row per message: <code>id</code> (or
   <code>uid</code>), <code>date</code>, <code>subject</code>, <code>from</code>,
   <code>sender</code>, <code>reply_to</code>, <code>to</code>, <code>cc</code>, <code>bcc</code>,
   <code>in_reply_to</code>, and <code>message_id</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-76">Examples<a class="anchor" aria-label="anchor" href="#examples-76"></a></h4>
+<h4 id="examples-77">Examples<a class="anchor" aria-label="anchor" href="#examples-77"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_since</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"01-Jan-2026"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_envelope</span><span class="op">(</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -4383,10 +4394,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-78">Returns<a class="anchor" aria-label="anchor" href="#returns-78"></a></h4>
+<h4 id="returns-79">Returns<a class="anchor" aria-label="anchor" href="#returns-79"></a></h4>
 <p>A <code>data.frame</code> with one row per MIME part of each message.</p>
 </div><p></p><div class="section">
-<h4 id="examples-77">Examples<a class="anchor" aria-label="anchor" href="#examples-77"></a></h4>
+<h4 id="examples-78">Examples<a class="anchor" aria-label="anchor" href="#examples-78"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">parts</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_bodystructure</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span></span>
 <span><span class="va">parts</span><span class="op">[</span><span class="va">parts</span><span class="op">$</span><span class="va">is_attachment</span>, <span class="op">]</span></span></code></pre></div><p></p></div>
@@ -4394,10 +4405,78 @@ Default is <code>1</code>.</p></dd>
 
 </div>
 
+<p></p><hr><a id="method-ImapCon-message_text"></a><div class="section">
+<h3 id="imapcon-message-text-"><code>ImapCon$message_text()</code><a class="anchor" aria-label="anchor" href="#imapcon-message-text-"></a></h3>
+<p>Fetch the readable text of messages, decoded. For each
+  message the MIME structure reported by the server
+  (<code>BODYSTRUCTURE</code>) says which part holds the text, in which
+  transfer encoding, and in which character set. Only that part is
+  fetched (<code>BODY.PEEK[&lt;part&gt;]</code>, so the messages are not marked as
+  read) and it is decoded as declared: nothing about the encoding is
+  guessed from the text, and attachments are never downloaded. This is
+  the recommended way to obtain message text for analysis.
+  <code>fetch_text()</code> followed by <code><a href="clean_msg_text.html">clean_msg_text()</a></code> works on
+  the raw body instead and has to infer the encoding when the body
+  carries no MIME headers.</p><div class="section">
+<h4 id="usage-88">Usage<a class="anchor" aria-label="anchor" href="#usage-88"></a></h4>
+<p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">message_text</span><span class="op">(</span></span>
+<span>  <span class="va">msg_id</span>,</span>
+<span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  prefer <span class="op">=</span> <span class="st">"plain"</span>,</span>
+<span>  strip_html <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  retries <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div><p></p></div>
+</div><p></p><div class="section">
+<h4 id="arguments-87">Arguments<a class="anchor" aria-label="anchor" href="#arguments-87"></a></h4>
+<p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
+<dd><p>A <code>numeric vector</code> containing one or more message
+ids, or the <code>"$"</code> reference of a saved search.</p></dd>
+
+      <dt><code>use_uid</code></dt>
+<dd><p>Default is the connection-level setting of <code><a href="configure_imap.html">configure_imap()</a></code> (<code>TRUE</code> since 3.0.0). If <code>TRUE</code>, the command is
+performed with UIDs and the first column is <code>uid</code>.</p></dd>
+
+      <dt><code>prefer</code></dt>
+<dd><p>Which text part to take when a message offers both:
+<code>"plain"</code> (default) or <code>"html"</code>. The other one is used
+when the preferred one is absent.</p></dd>
+
+      <dt><code>strip_html</code></dt>
+<dd><p>If <code>TRUE</code> (default), an HTML part is reduced to
+its readable text. If <code>FALSE</code>, the decoded markup is returned.</p></dd>
+
+      <dt><code>retries</code></dt>
+<dd><p>Number of attempts to connect and execute the command.
+Default is <code>1</code>.</p></dd>
+
+
+</dl><p></p></div>
+</div><p></p><div class="section">
+<h4 id="returns-80">Returns<a class="anchor" aria-label="anchor" href="#returns-80"></a></h4>
+<p>A <code>data.frame</code> with one row per message: the id
+  (<code>uid</code> or <code>id</code>), the section number of the part that was
+  used (<code>part</code>), its <code>type</code> (<code>"text/plain"</code> or
+  <code>"text/html"</code>), the declared <code>charset</code> and transfer
+  <code>encoding</code>, and the <code>text</code> as a UTF-8 string with LF line
+  endings. A message without a text part (for example, one that is
+  only an attachment) has <code>NA</code> in these columns, which
+  distinguishes it from a message whose text is empty.</p>
+</div><p></p><div class="section">
+<h4 id="examples-79">Examples<a class="anchor" aria-label="anchor" href="#examples-79"></a></h4>
+<p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
+<span><span class="va">ids</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_since</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"01-Jan-2026"</span><span class="op">)</span></span>
+<span><span class="va">txt</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">message_text</span><span class="op">(</span><span class="va">ids</span><span class="op">)</span></span>
+<span><span class="va">txt</span><span class="op">$</span><span class="va">text</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
+<span><span class="co"># the HTML alternative, as markup</span></span>
+<span><span class="va">con</span><span class="op">$</span><span class="fu">message_text</span><span class="op">(</span><span class="va">ids</span>, prefer <span class="op">=</span> <span class="st">"html"</span>, strip_html <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div><p></p></div>
+</div>
+
+</div>
+
 <p></p><hr><a id="method-ImapCon-fetch_text"></a><div class="section">
 <h3 id="imapcon-fetch-text-"><code>ImapCon$fetch_text()</code><a class="anchor" aria-label="anchor" href="#imapcon-fetch-text-"></a></h3>
 <p>Fetch message text</p><div class="section">
-<h4 id="usage-88">Usage<a class="anchor" aria-label="anchor" href="#usage-88"></a></h4>
+<h4 id="usage-89">Usage<a class="anchor" aria-label="anchor" href="#usage-89"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">fetch_text</span><span class="op">(</span></span>
 <span>  <span class="va">msg_id</span>,</span>
 <span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -4410,7 +4489,7 @@ Default is <code>1</code>.</p></dd>
 <span>  retries <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-87">Arguments<a class="anchor" aria-label="anchor" href="#arguments-87"></a></h4>
+<h4 id="arguments-88">Arguments<a class="anchor" aria-label="anchor" href="#arguments-88"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
 
@@ -4459,11 +4538,11 @@ is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-79">Returns<a class="anchor" aria-label="anchor" href="#returns-79"></a></h4>
+<h4 id="returns-81">Returns<a class="anchor" aria-label="anchor" href="#returns-81"></a></h4>
 <p>A <code>list</code> with the fetch contents or a logical if
   <code>write_to_disk = TRUE</code> and <code>keep_in_mem = FALSE</code>.</p>
 </div><p></p><div class="section">
-<h4 id="examples-78">Examples<a class="anchor" aria-label="anchor" href="#examples-78"></a></h4>
+<h4 id="examples-80">Examples<a class="anchor" aria-label="anchor" href="#examples-80"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># do a search and partially fetch the results using the pipe</span></span>
 <span><span class="co"># first 200 characters, writing to disk, silence results in the console</span></span>
@@ -4485,78 +4564,8 @@ is <code>1</code>.</p></dd>
 <p></p><hr><a id="method-ImapCon-copy_msg"></a><div class="section">
 <h3 id="imapcon-copy-msg-"><code>ImapCon$copy_msg()</code><a class="anchor" aria-label="anchor" href="#imapcon-copy-msg-"></a></h3>
 <p>Copy message(s) between the selected folder and another one</p><div class="section">
-<h4 id="usage-89">Usage<a class="anchor" aria-label="anchor" href="#usage-89"></a></h4>
-<p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">copy_msg</span><span class="op">(</span></span>
-<span>  <span class="va">msg_id</span>,</span>
-<span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  reselect <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  mute <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  retries <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  to_folder <span class="op">=</span> <span class="cn">NULL</span></span>
-<span><span class="op">)</span></span></code></pre></div><p></p></div>
-</div><p></p><div class="section">
-<h4 id="arguments-88">Arguments<a class="anchor" aria-label="anchor" href="#arguments-88"></a></h4>
-<p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
-<dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
-
-      <dt><code>use_uid</code></dt>
-<dd><p>Default is the connection-level setting of <code><a href="configure_imap.html">configure_imap()</a></code> (<code>TRUE</code> since 3.0.0). In this case, the operation will
-be performed using message sequence numbers. A message sequence number
-is a message's relative position to the oldest message in a mail folder.
-It may change after deleting or moving messages. If a message is deleted,
-sequence numbers are reordered to fill the gap. If <code>TRUE</code>, the
-command will be performed using the <code>"UID"</code> or unique identifier.
-UIDs are always the same during the life cycle of a message in a mail folder.</p></dd>
-
-      <dt><code>folder</code></dt>
-<dd><p>A <code>character</code> string specifying the folder to which
-the messages will be copied.</p></dd>
-
-      <dt><code>reselect</code></dt>
-<dd><p>A logical. If <code>TRUE</code>, calls
-<a href="#method-select_folder"><code>ImapCon$select_folder(folder = to_folder)</code></a>
-under the hood before returning the output. Default is <code>TRUE</code>.</p></dd>
-
-      <dt><code>mute</code></dt>
-<dd><p>A <code>logical</code>. If <code>TRUE</code>, mutes the confirmation message
-when the command is successfully executed. Default is <code>FALSE</code>.</p></dd>
-
-      <dt><code>retries</code></dt>
-<dd><p>Number of attempts to connect and execute the command.
-Default is <code>1</code>.</p></dd>
-
-      <dt><code>to_folder</code></dt>
-<dd><p>Deprecated alias of <code>folder</code>.</p></dd>
-
-
-</dl><p></p></div>
-</div><p></p><div class="section">
-<h4 id="returns-80">Returns<a class="anchor" aria-label="anchor" href="#returns-80"></a></h4>
-<p>An invisible <code>numeric vector</code> containing the message ids.
-  When the server advertises <code>UIDPLUS</code> (RFC 4315), the vector
-  carries a <code>"copyuid"</code> attribute: a <code>data.frame</code> mapping each
-  <code>source_uid</code> to the <code>dest_uid</code> assigned in the destination
-  folder.</p>
-</div><p></p><div class="section">
-<h4 id="examples-79">Examples<a class="anchor" aria-label="anchor" href="#examples-79"></a></h4>
-<p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
-<span><span class="co"># do a search and copy the results to another folder</span></span>
-<span><span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="va">con</span><span class="op">$</span><span class="fu">copy</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"Sent"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># or using a traditional approach</span></span>
-<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span></span>
-<span><span class="va">con</span><span class="op">$</span><span class="fu">copy</span><span class="op">(</span>msg <span class="op">=</span> <span class="va">res</span>, folder <span class="op">=</span> <span class="st">"Sent"</span><span class="op">)</span></span></code></pre></div><p></p></div>
-</div>
-
-</div>
-
-<p></p><hr><a id="method-ImapCon-move_msg"></a><div class="section">
-<h3 id="imapcon-move-msg-"><code>ImapCon$move_msg()</code><a class="anchor" aria-label="anchor" href="#imapcon-move-msg-"></a></h3>
-<p>Move message(s) between the selected folder and another one</p><div class="section">
 <h4 id="usage-90">Usage<a class="anchor" aria-label="anchor" href="#usage-90"></a></h4>
-<p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">move_msg</span><span class="op">(</span></span>
+<p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">copy_msg</span><span class="op">(</span></span>
 <span>  <span class="va">msg_id</span>,</span>
 <span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -4602,14 +4611,84 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-81">Returns<a class="anchor" aria-label="anchor" href="#returns-81"></a></h4>
+<h4 id="returns-82">Returns<a class="anchor" aria-label="anchor" href="#returns-82"></a></h4>
 <p>An invisible <code>numeric vector</code> containing the message ids.
   When the server advertises <code>UIDPLUS</code> (RFC 4315), the vector
   carries a <code>"copyuid"</code> attribute: a <code>data.frame</code> mapping each
   <code>source_uid</code> to the <code>dest_uid</code> assigned in the destination
   folder.</p>
 </div><p></p><div class="section">
-<h4 id="examples-80">Examples<a class="anchor" aria-label="anchor" href="#examples-80"></a></h4>
+<h4 id="examples-81">Examples<a class="anchor" aria-label="anchor" href="#examples-81"></a></h4>
+<p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
+<span><span class="co"># do a search and copy the results to another folder</span></span>
+<span><span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="va">con</span><span class="op">$</span><span class="fu">copy</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"Sent"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># or using a traditional approach</span></span>
+<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span></span>
+<span><span class="va">con</span><span class="op">$</span><span class="fu">copy</span><span class="op">(</span>msg <span class="op">=</span> <span class="va">res</span>, folder <span class="op">=</span> <span class="st">"Sent"</span><span class="op">)</span></span></code></pre></div><p></p></div>
+</div>
+
+</div>
+
+<p></p><hr><a id="method-ImapCon-move_msg"></a><div class="section">
+<h3 id="imapcon-move-msg-"><code>ImapCon$move_msg()</code><a class="anchor" aria-label="anchor" href="#imapcon-move-msg-"></a></h3>
+<p>Move message(s) between the selected folder and another one</p><div class="section">
+<h4 id="usage-91">Usage<a class="anchor" aria-label="anchor" href="#usage-91"></a></h4>
+<p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">move_msg</span><span class="op">(</span></span>
+<span>  <span class="va">msg_id</span>,</span>
+<span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  reselect <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  mute <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  retries <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  to_folder <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div><p></p></div>
+</div><p></p><div class="section">
+<h4 id="arguments-90">Arguments<a class="anchor" aria-label="anchor" href="#arguments-90"></a></h4>
+<p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
+<dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
+
+      <dt><code>use_uid</code></dt>
+<dd><p>Default is the connection-level setting of <code><a href="configure_imap.html">configure_imap()</a></code> (<code>TRUE</code> since 3.0.0). In this case, the operation will
+be performed using message sequence numbers. A message sequence number
+is a message's relative position to the oldest message in a mail folder.
+It may change after deleting or moving messages. If a message is deleted,
+sequence numbers are reordered to fill the gap. If <code>TRUE</code>, the
+command will be performed using the <code>"UID"</code> or unique identifier.
+UIDs are always the same during the life cycle of a message in a mail folder.</p></dd>
+
+      <dt><code>folder</code></dt>
+<dd><p>A <code>character</code> string specifying the folder to which
+the messages will be copied.</p></dd>
+
+      <dt><code>reselect</code></dt>
+<dd><p>A logical. If <code>TRUE</code>, calls
+<a href="#method-select_folder"><code>ImapCon$select_folder(folder = to_folder)</code></a>
+under the hood before returning the output. Default is <code>TRUE</code>.</p></dd>
+
+      <dt><code>mute</code></dt>
+<dd><p>A <code>logical</code>. If <code>TRUE</code>, mutes the confirmation message
+when the command is successfully executed. Default is <code>FALSE</code>.</p></dd>
+
+      <dt><code>retries</code></dt>
+<dd><p>Number of attempts to connect and execute the command.
+Default is <code>1</code>.</p></dd>
+
+      <dt><code>to_folder</code></dt>
+<dd><p>Deprecated alias of <code>folder</code>.</p></dd>
+
+
+</dl><p></p></div>
+</div><p></p><div class="section">
+<h4 id="returns-83">Returns<a class="anchor" aria-label="anchor" href="#returns-83"></a></h4>
+<p>An invisible <code>numeric vector</code> containing the message ids.
+  When the server advertises <code>UIDPLUS</code> (RFC 4315), the vector
+  carries a <code>"copyuid"</code> attribute: a <code>data.frame</code> mapping each
+  <code>source_uid</code> to the <code>dest_uid</code> assigned in the destination
+  folder.</p>
+</div><p></p><div class="section">
+<h4 id="examples-82">Examples<a class="anchor" aria-label="anchor" href="#examples-82"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># do a search and copy the results to another folder</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -4631,7 +4710,7 @@ Default is <code>1</code>.</p></dd>
   flags given in <code>flags</code> (none by default). When the server
   advertises <code>UIDPLUS</code> (RFC 4315), the UID assigned to the message
   is returned.</p><div class="section">
-<h4 id="usage-91">Usage<a class="anchor" aria-label="anchor" href="#usage-91"></a></h4>
+<h4 id="usage-92">Usage<a class="anchor" aria-label="anchor" href="#usage-92"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">append_msg</span><span class="op">(</span></span>
 <span>  <span class="va">message</span>,</span>
 <span>  folder <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -4640,7 +4719,7 @@ Default is <code>1</code>.</p></dd>
 <span>  retries <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-90">Arguments<a class="anchor" aria-label="anchor" href="#arguments-90"></a></h4>
+<h4 id="arguments-91">Arguments<a class="anchor" aria-label="anchor" href="#arguments-91"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>message</code></dt>
 <dd><p>A <code>character</code> string or <code>raw</code> vector with the
 full RFC 822 message (headers and body).</p></dd>
@@ -4667,12 +4746,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-82">Returns<a class="anchor" aria-label="anchor" href="#returns-82"></a></h4>
+<h4 id="returns-84">Returns<a class="anchor" aria-label="anchor" href="#returns-84"></a></h4>
 <p>Invisibly, the UID assigned to the appended message when the
   server reports it (<code>APPENDUID</code> response code, UIDPLUS), or
   <code>NA</code> otherwise.</p>
 </div><p></p><div class="section">
-<h4 id="examples-81">Examples<a class="anchor" aria-label="anchor" href="#examples-81"></a></h4>
+<h4 id="examples-83">Examples<a class="anchor" aria-label="anchor" href="#examples-83"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">msg</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"From: me@example.com"</span>, <span class="st">"To: you@example.com"</span>,</span>
 <span>             <span class="st">"Subject: Hi"</span>, <span class="st">""</span>, <span class="st">"Message body."</span>, sep <span class="op">=</span> <span class="st">"\r\n"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">append_msg</span><span class="op">(</span>message <span class="op">=</span> <span class="va">msg</span>, folder <span class="op">=</span> <span class="st">"Drafts"</span>, flags <span class="op">=</span> <span class="st">"Draft"</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -4684,10 +4763,10 @@ Default is <code>1</code>.</p></dd>
 <h3 id="imapcon-esearch-count-"><code>ImapCon$esearch_count()</code><a class="anchor" aria-label="anchor" href="#imapcon-esearch-count-"></a></h3>
 <p>Count the number of messages with a specific flag(s) in a
   folder (depends on ESEARCH capability)</p><div class="section">
-<h4 id="usage-92">Usage<a class="anchor" aria-label="anchor" href="#usage-92"></a></h4>
+<h4 id="usage-93">Usage<a class="anchor" aria-label="anchor" href="#usage-93"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">esearch_count</span><span class="op">(</span><span class="va">flag</span>, use_uid <span class="op">=</span> <span class="cn">NULL</span>, retries <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-91">Arguments<a class="anchor" aria-label="anchor" href="#arguments-91"></a></h4>
+<h4 id="arguments-92">Arguments<a class="anchor" aria-label="anchor" href="#arguments-92"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>flag</code></dt>
 <dd><p>A mandatory parameter that specifies one or more flags as a
 filter to the counting operation. Use <a href="#method-list_flags"><code>ImapCon$list_flags()</code></a>
@@ -4710,11 +4789,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-83">Returns<a class="anchor" aria-label="anchor" href="#returns-83"></a></h4>
+<h4 id="returns-85">Returns<a class="anchor" aria-label="anchor" href="#returns-85"></a></h4>
 <p>A numeric <code>vector</code> of length <code>1</code> containing the number
   of messages in the folder that meet the specified criteria.</p>
 </div><p></p><div class="section">
-<h4 id="examples-82">Examples<a class="anchor" aria-label="anchor" href="#examples-82"></a></h4>
+<h4 id="examples-84">Examples<a class="anchor" aria-label="anchor" href="#examples-84"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># count the number of messages marked as "Flagged" and "Answered"</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">esearch_count</span><span class="op">(</span>flag <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Flagged"</span>, <span class="st">"Answered"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -4725,10 +4804,10 @@ Default is <code>1</code>.</p></dd>
 <p></p><hr><a id="method-ImapCon-delete_msg"></a><div class="section">
 <h3 id="imapcon-delete-msg-"><code>ImapCon$delete_msg()</code><a class="anchor" aria-label="anchor" href="#imapcon-delete-msg-"></a></h3>
 <p>Delete message(s) in the selected mail folder</p><div class="section">
-<h4 id="usage-93">Usage<a class="anchor" aria-label="anchor" href="#usage-93"></a></h4>
+<h4 id="usage-94">Usage<a class="anchor" aria-label="anchor" href="#usage-94"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">delete_msg</span><span class="op">(</span><span class="va">msg_id</span>, use_uid <span class="op">=</span> <span class="cn">NULL</span>, mute <span class="op">=</span> <span class="cn">NULL</span>, retries <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-92">Arguments<a class="anchor" aria-label="anchor" href="#arguments-92"></a></h4>
+<h4 id="arguments-93">Arguments<a class="anchor" aria-label="anchor" href="#arguments-93"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
 
@@ -4752,10 +4831,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-84">Returns<a class="anchor" aria-label="anchor" href="#returns-84"></a></h4>
+<h4 id="returns-86">Returns<a class="anchor" aria-label="anchor" href="#returns-86"></a></h4>
 <p>An invisible <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-83">Examples<a class="anchor" aria-label="anchor" href="#examples-83"></a></h4>
+<h4 id="examples-85">Examples<a class="anchor" aria-label="anchor" href="#examples-85"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># delete messages 70 to 73</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">delete_msg</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">70</span><span class="op">:</span><span class="fl">73</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -4766,10 +4845,10 @@ Default is <code>1</code>.</p></dd>
 <p></p><hr><a id="method-ImapCon-expunge"></a><div class="section">
 <h3 id="imapcon-expunge-"><code>ImapCon$expunge()</code><a class="anchor" aria-label="anchor" href="#imapcon-expunge-"></a></h3>
 <p>Permanently removes all or specific messages marked as deleted from the selected folder</p><div class="section">
-<h4 id="usage-94">Usage<a class="anchor" aria-label="anchor" href="#usage-94"></a></h4>
+<h4 id="usage-95">Usage<a class="anchor" aria-label="anchor" href="#usage-95"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">expunge</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="cn">NULL</span>, mute <span class="op">=</span> <span class="cn">NULL</span>, retries <span class="op">=</span> <span class="cn">NULL</span>, msg_uid <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-93">Arguments<a class="anchor" aria-label="anchor" href="#arguments-93"></a></h4>
+<h4 id="arguments-94">Arguments<a class="anchor" aria-label="anchor" href="#arguments-94"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more messages UIDs.
 Only UIDs are allowed in this operation (note the "u" in msg_<em>u</em>id).
@@ -4790,10 +4869,10 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-85">Returns<a class="anchor" aria-label="anchor" href="#returns-85"></a></h4>
+<h4 id="returns-87">Returns<a class="anchor" aria-label="anchor" href="#returns-87"></a></h4>
 <p><code>TRUE</code> if the operation is successful.</p>
 </div><p></p><div class="section">
-<h4 id="examples-84">Examples<a class="anchor" aria-label="anchor" href="#examples-84"></a></h4>
+<h4 id="examples-86">Examples<a class="anchor" aria-label="anchor" href="#examples-86"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># remove every message marked as deleted</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">expunge</span><span class="op">(</span><span class="op">)</span></span>
@@ -4807,50 +4886,8 @@ Default is <code>1</code>.</p></dd>
 <h3 id="imapcon-esearch-min-id-"><code>ImapCon$esearch_min_id()</code><a class="anchor" aria-label="anchor" href="#imapcon-esearch-min-id-"></a></h3>
 <p>Search the minimum message id in the selected mail folder
   (depends on ESEARCH capability)</p><div class="section">
-<h4 id="usage-95">Usage<a class="anchor" aria-label="anchor" href="#usage-95"></a></h4>
-<p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">esearch_min_id</span><span class="op">(</span><span class="va">flag</span>, use_uid <span class="op">=</span> <span class="cn">NULL</span>, retries <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div><p></p></div>
-</div><p></p><div class="section">
-<h4 id="arguments-94">Arguments<a class="anchor" aria-label="anchor" href="#arguments-94"></a></h4>
-<p></p><div class="arguments"><dl><dt><code>flag</code></dt>
-<dd><p>A mandatory parameter that specifies one or more flags as a
-filter to the searching operation. Use <a href="#method-list_flags"><code>ImapCon$list_flags()</code></a>
-to list the flags in a selected mail folder.</p></dd>
-
-      <dt><code>use_uid</code></dt>
-<dd><p>Default is the connection-level setting of <code><a href="configure_imap.html">configure_imap()</a></code> (<code>TRUE</code> since 3.0.0). In this case, results will be
-presented as message sequence numbers. A message sequence number is a
-message's relative position to the oldest message in a mail folder. It may
-change after deleting or moving messages. If a message is deleted,
-sequence numbers are reordered to fill the gap. If <code>TRUE</code>, the
-command will be performed using the <code>"UID"</code> or unique identifier,
-and results are presented as such. UIDs are always the same during the
-life cycle of a message in a mail folder.</p></dd>
-
-      <dt><code>retries</code></dt>
-<dd><p>Number of attempts to connect and execute the command.
-Default is <code>1</code>.</p></dd>
-
-
-</dl><p></p></div>
-</div><p></p><div class="section">
-<h4 id="returns-86">Returns<a class="anchor" aria-label="anchor" href="#returns-86"></a></h4>
-<p>A numeric <code>vector</code> of length <code>1</code> containing the minimum
-  message id in the folder.</p>
-</div><p></p><div class="section">
-<h4 id="examples-85">Examples<a class="anchor" aria-label="anchor" href="#examples-85"></a></h4>
-<p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
-<span><span class="co"># Search the minimum id of messages marked as "Answered"</span></span>
-<span><span class="va">con</span><span class="op">$</span><span class="fu">esearch_min_id</span><span class="op">(</span>flag <span class="op">=</span> <span class="st">"Answered"</span><span class="op">)</span></span></code></pre></div><p></p></div>
-</div>
-
-</div>
-
-<p></p><hr><a id="method-ImapCon-esearch_max_id"></a><div class="section">
-<h3 id="imapcon-esearch-max-id-"><code>ImapCon$esearch_max_id()</code><a class="anchor" aria-label="anchor" href="#imapcon-esearch-max-id-"></a></h3>
-<p>Search the maximum message id in the selected mail folder
-  (depends on ESEARCH capability)</p><div class="section">
 <h4 id="usage-96">Usage<a class="anchor" aria-label="anchor" href="#usage-96"></a></h4>
-<p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">esearch_max_id</span><span class="op">(</span><span class="va">flag</span>, use_uid <span class="op">=</span> <span class="cn">NULL</span>, retries <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div><p></p></div>
+<p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">esearch_min_id</span><span class="op">(</span><span class="va">flag</span>, use_uid <span class="op">=</span> <span class="cn">NULL</span>, retries <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
 <h4 id="arguments-95">Arguments<a class="anchor" aria-label="anchor" href="#arguments-95"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>flag</code></dt>
@@ -4875,11 +4912,53 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-87">Returns<a class="anchor" aria-label="anchor" href="#returns-87"></a></h4>
+<h4 id="returns-88">Returns<a class="anchor" aria-label="anchor" href="#returns-88"></a></h4>
+<p>A numeric <code>vector</code> of length <code>1</code> containing the minimum
+  message id in the folder.</p>
+</div><p></p><div class="section">
+<h4 id="examples-87">Examples<a class="anchor" aria-label="anchor" href="#examples-87"></a></h4>
+<p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
+<span><span class="co"># Search the minimum id of messages marked as "Answered"</span></span>
+<span><span class="va">con</span><span class="op">$</span><span class="fu">esearch_min_id</span><span class="op">(</span>flag <span class="op">=</span> <span class="st">"Answered"</span><span class="op">)</span></span></code></pre></div><p></p></div>
+</div>
+
+</div>
+
+<p></p><hr><a id="method-ImapCon-esearch_max_id"></a><div class="section">
+<h3 id="imapcon-esearch-max-id-"><code>ImapCon$esearch_max_id()</code><a class="anchor" aria-label="anchor" href="#imapcon-esearch-max-id-"></a></h3>
+<p>Search the maximum message id in the selected mail folder
+  (depends on ESEARCH capability)</p><div class="section">
+<h4 id="usage-97">Usage<a class="anchor" aria-label="anchor" href="#usage-97"></a></h4>
+<p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">esearch_max_id</span><span class="op">(</span><span class="va">flag</span>, use_uid <span class="op">=</span> <span class="cn">NULL</span>, retries <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div><p></p></div>
+</div><p></p><div class="section">
+<h4 id="arguments-96">Arguments<a class="anchor" aria-label="anchor" href="#arguments-96"></a></h4>
+<p></p><div class="arguments"><dl><dt><code>flag</code></dt>
+<dd><p>A mandatory parameter that specifies one or more flags as a
+filter to the searching operation. Use <a href="#method-list_flags"><code>ImapCon$list_flags()</code></a>
+to list the flags in a selected mail folder.</p></dd>
+
+      <dt><code>use_uid</code></dt>
+<dd><p>Default is the connection-level setting of <code><a href="configure_imap.html">configure_imap()</a></code> (<code>TRUE</code> since 3.0.0). In this case, results will be
+presented as message sequence numbers. A message sequence number is a
+message's relative position to the oldest message in a mail folder. It may
+change after deleting or moving messages. If a message is deleted,
+sequence numbers are reordered to fill the gap. If <code>TRUE</code>, the
+command will be performed using the <code>"UID"</code> or unique identifier,
+and results are presented as such. UIDs are always the same during the
+life cycle of a message in a mail folder.</p></dd>
+
+      <dt><code>retries</code></dt>
+<dd><p>Number of attempts to connect and execute the command.
+Default is <code>1</code>.</p></dd>
+
+
+</dl><p></p></div>
+</div><p></p><div class="section">
+<h4 id="returns-89">Returns<a class="anchor" aria-label="anchor" href="#returns-89"></a></h4>
 <p>A numeric <code>vector</code> of length <code>1</code> containing the maximum
   message id in the folder.</p>
 </div><p></p><div class="section">
-<h4 id="examples-86">Examples<a class="anchor" aria-label="anchor" href="#examples-86"></a></h4>
+<h4 id="examples-88">Examples<a class="anchor" aria-label="anchor" href="#examples-88"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># Search the minimum id of messages marked as "Seen"</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">esearch_max_id</span><span class="op">(</span>flag <span class="op">=</span> <span class="st">"Seen"</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -4890,7 +4969,7 @@ Default is <code>1</code>.</p></dd>
 <p></p><hr><a id="method-ImapCon-add_flags"></a><div class="section">
 <h3 id="imapcon-add-flags-"><code>ImapCon$add_flags()</code><a class="anchor" aria-label="anchor" href="#imapcon-add-flags-"></a></h3>
 <p>Add flags to one or more messages</p><div class="section">
-<h4 id="usage-97">Usage<a class="anchor" aria-label="anchor" href="#usage-97"></a></h4>
+<h4 id="usage-98">Usage<a class="anchor" aria-label="anchor" href="#usage-98"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">add_flags</span><span class="op">(</span></span>
 <span>  <span class="va">msg_id</span>,</span>
 <span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -4900,7 +4979,7 @@ Default is <code>1</code>.</p></dd>
 <span>  unchanged_since <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-96">Arguments<a class="anchor" aria-label="anchor" href="#arguments-96"></a></h4>
+<h4 id="arguments-97">Arguments<a class="anchor" aria-label="anchor" href="#arguments-97"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
 
@@ -4937,10 +5016,10 @@ sequence are updated; the ids the server refused are returned in the
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-88">Returns<a class="anchor" aria-label="anchor" href="#returns-88"></a></h4>
+<h4 id="returns-90">Returns<a class="anchor" aria-label="anchor" href="#returns-90"></a></h4>
 <p>An invisible <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-87">Examples<a class="anchor" aria-label="anchor" href="#examples-87"></a></h4>
+<h4 id="examples-89">Examples<a class="anchor" aria-label="anchor" href="#examples-89"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># Add the "\Seen" permanent flag to the messages received in the last hour</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_younger_than</span><span class="op">(</span>seconds <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span> <span class="co"># depends on the WITHIN extension</span></span>
@@ -4952,7 +5031,7 @@ sequence are updated; the ids the server refused are returned in the
 <p></p><hr><a id="method-ImapCon-replace_flags"></a><div class="section">
 <h3 id="imapcon-replace-flags-"><code>ImapCon$replace_flags()</code><a class="anchor" aria-label="anchor" href="#imapcon-replace-flags-"></a></h3>
 <p>Replace the current flags of one or more messages</p><div class="section">
-<h4 id="usage-98">Usage<a class="anchor" aria-label="anchor" href="#usage-98"></a></h4>
+<h4 id="usage-99">Usage<a class="anchor" aria-label="anchor" href="#usage-99"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">replace_flags</span><span class="op">(</span></span>
 <span>  <span class="va">msg_id</span>,</span>
 <span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -4962,7 +5041,7 @@ sequence are updated; the ids the server refused are returned in the
 <span>  unchanged_since <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-97">Arguments<a class="anchor" aria-label="anchor" href="#arguments-97"></a></h4>
+<h4 id="arguments-98">Arguments<a class="anchor" aria-label="anchor" href="#arguments-98"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
 
@@ -4999,10 +5078,10 @@ sequence are updated; the ids the server refused are returned in the
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-89">Returns<a class="anchor" aria-label="anchor" href="#returns-89"></a></h4>
+<h4 id="returns-91">Returns<a class="anchor" aria-label="anchor" href="#returns-91"></a></h4>
 <p>An invisible <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-88">Examples<a class="anchor" aria-label="anchor" href="#examples-88"></a></h4>
+<h4 id="examples-90">Examples<a class="anchor" aria-label="anchor" href="#examples-90"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># Replace the current flags of the messages in the search results for the</span></span>
 <span><span class="co">#.. flags "\UNSEEN" and "\Flagged"</span></span>
@@ -5015,7 +5094,7 @@ sequence are updated; the ids the server refused are returned in the
 <p></p><hr><a id="method-ImapCon-remove_flags"></a><div class="section">
 <h3 id="imapcon-remove-flags-"><code>ImapCon$remove_flags()</code><a class="anchor" aria-label="anchor" href="#imapcon-remove-flags-"></a></h3>
 <p>Remove flag(s) of one or more messages</p><div class="section">
-<h4 id="usage-99">Usage<a class="anchor" aria-label="anchor" href="#usage-99"></a></h4>
+<h4 id="usage-100">Usage<a class="anchor" aria-label="anchor" href="#usage-100"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">remove_flags</span><span class="op">(</span></span>
 <span>  <span class="va">msg_id</span>,</span>
 <span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -5025,7 +5104,7 @@ sequence are updated; the ids the server refused are returned in the
 <span>  unchanged_since <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-98">Arguments<a class="anchor" aria-label="anchor" href="#arguments-98"></a></h4>
+<h4 id="arguments-99">Arguments<a class="anchor" aria-label="anchor" href="#arguments-99"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
 
@@ -5062,10 +5141,10 @@ sequence are updated; the ids the server refused are returned in the
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-90">Returns<a class="anchor" aria-label="anchor" href="#returns-90"></a></h4>
+<h4 id="returns-92">Returns<a class="anchor" aria-label="anchor" href="#returns-92"></a></h4>
 <p>An invisible <code>numeric vector</code> containing the message ids.</p>
 </div><p></p><div class="section">
-<h4 id="examples-89">Examples<a class="anchor" aria-label="anchor" href="#examples-89"></a></h4>
+<h4 id="examples-91">Examples<a class="anchor" aria-label="anchor" href="#examples-91"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># Remove the "\SEEN" flag from the messages in the search result</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_since</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"20-Aug-2020"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -5083,7 +5162,7 @@ sequence are updated; the ids the server refused are returned in the
   This is the canonical attachment path since the 2026 refactoring;
   it replaces <code>fetch_attachments()</code> and
   <code>fetch_attachment_parts()</code>.</p><div class="section">
-<h4 id="usage-100">Usage<a class="anchor" aria-label="anchor" href="#usage-100"></a></h4>
+<h4 id="usage-101">Usage<a class="anchor" aria-label="anchor" href="#usage-101"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">attachments</span><span class="op">(</span></span>
 <span>  <span class="va">msg_id</span>,</span>
 <span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -5096,7 +5175,7 @@ sequence are updated; the ids the server refused are returned in the
 <span>  retries <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-99">Arguments<a class="anchor" aria-label="anchor" href="#arguments-99"></a></h4>
+<h4 id="arguments-100">Arguments<a class="anchor" aria-label="anchor" href="#arguments-100"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
 
@@ -5138,12 +5217,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-91">Returns<a class="anchor" aria-label="anchor" href="#returns-91"></a></h4>
+<h4 id="returns-93">Returns<a class="anchor" aria-label="anchor" href="#returns-93"></a></h4>
 <p>A <code>data.frame</code> with one row per attachment: <code>id</code>
   (or <code>uid</code>), <code>part</code>, <code>filename</code>, <code>type</code>,
   <code>size</code> (bytes), and <code>path</code> (or <code>content</code>).</p>
 </div><p></p><div class="section">
-<h4 id="examples-90">Examples<a class="anchor" aria-label="anchor" href="#examples-90"></a></h4>
+<h4 id="examples-92">Examples<a class="anchor" aria-label="anchor" href="#examples-92"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="va">subject</span> <span class="op">==</span> <span class="st">"report"</span> <span class="op">&amp;</span> <span class="va">flag</span> <span class="op">!=</span> <span class="st">"SEEN"</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">manifest</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">attachments</span><span class="op">(</span><span class="va">res</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span>, dest <span class="op">=</span> <span class="st">"~/attachments"</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -5156,10 +5235,10 @@ Default is <code>1</code>.</p></dd>
 <p>List the attachments of messages without downloading
   them: one server round trip over the <code>BODYSTRUCTURE</code> metadata.
   Replaces <code>fetch_attachments_list()</code>.</p><div class="section">
-<h4 id="usage-101">Usage<a class="anchor" aria-label="anchor" href="#usage-101"></a></h4>
+<h4 id="usage-102">Usage<a class="anchor" aria-label="anchor" href="#usage-102"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">attachments_manifest</span><span class="op">(</span><span class="va">msg_id</span>, use_uid <span class="op">=</span> <span class="cn">NULL</span>, retries <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-100">Arguments<a class="anchor" aria-label="anchor" href="#arguments-100"></a></h4>
+<h4 id="arguments-101">Arguments<a class="anchor" aria-label="anchor" href="#arguments-101"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
 
@@ -5175,11 +5254,11 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-92">Returns<a class="anchor" aria-label="anchor" href="#returns-92"></a></h4>
+<h4 id="returns-94">Returns<a class="anchor" aria-label="anchor" href="#returns-94"></a></h4>
 <p>A <code>list</code> with one <code>data.frame</code> per message
   (filename, type, encoding, size).</p>
 </div><p></p><div class="section">
-<h4 id="examples-91">Examples<a class="anchor" aria-label="anchor" href="#examples-91"></a></h4>
+<h4 id="examples-93">Examples<a class="anchor" aria-label="anchor" href="#examples-93"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">attachments_manifest</span><span class="op">(</span><span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="va">size</span> <span class="op">&gt;</span> <span class="fl">1e6</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, use_uid <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div>
@@ -5189,7 +5268,7 @@ Default is <code>1</code>.</p></dd>
 <p></p><hr><a id="method-ImapCon-get_attachments"></a><div class="section">
 <h3 id="imapcon-get-attachments-"><code>ImapCon$get_attachments()</code><a class="anchor" aria-label="anchor" href="#imapcon-get-attachments-"></a></h3>
 <p>Extract attached file(s) from fetched message(s)</p><div class="section">
-<h4 id="usage-102">Usage<a class="anchor" aria-label="anchor" href="#usage-102"></a></h4>
+<h4 id="usage-103">Usage<a class="anchor" aria-label="anchor" href="#usage-103"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">get_attachments</span><span class="op">(</span></span>
 <span>  <span class="va">msg_list</span>,</span>
 <span>  content_disposition <span class="op">=</span> <span class="st">"both"</span>,</span>
@@ -5199,7 +5278,7 @@ Default is <code>1</code>.</p></dd>
 <span>  local_dir <span class="op">=</span> <span class="st">"."</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-101">Arguments<a class="anchor" aria-label="anchor" href="#arguments-101"></a></h4>
+<h4 id="arguments-102">Arguments<a class="anchor" aria-label="anchor" href="#arguments-102"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_list</code></dt>
 <dd><p>A <code>list</code> with the body or text content of the messages
 fetched with <a href="#method-fetch_body"><code>ImapCon$fetch_body()</code></a> or
@@ -5232,11 +5311,11 @@ Default is <code>"."</code> (the current working directory).</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-93">Returns<a class="anchor" aria-label="anchor" href="#returns-93"></a></h4>
+<h4 id="returns-95">Returns<a class="anchor" aria-label="anchor" href="#returns-95"></a></h4>
 <p><code>TRUE</code> if the operation is successful. The files are saved
 locally.</p>
 </div><p></p><div class="section">
-<h4 id="examples-92">Examples<a class="anchor" aria-label="anchor" href="#examples-92"></a></h4>
+<h4 id="examples-94">Examples<a class="anchor" aria-label="anchor" href="#examples-94"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="co"># example 1</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@gmail"</span>, where <span class="op">=</span> <span class="st">"CC"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -5254,10 +5333,10 @@ locally.</p>
 <p></p><hr><a id="method-ImapCon-fetch_attachments_list"></a><div class="section">
 <h3 id="imapcon-fetch-attachments-list-"><code>ImapCon$fetch_attachments_list()</code><a class="anchor" aria-label="anchor" href="#imapcon-fetch-attachments-list-"></a></h3>
 <p>Fetch attachments' list</p><div class="section">
-<h4 id="usage-103">Usage<a class="anchor" aria-label="anchor" href="#usage-103"></a></h4>
+<h4 id="usage-104">Usage<a class="anchor" aria-label="anchor" href="#usage-104"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">fetch_attachments_list</span><span class="op">(</span><span class="va">msg_id</span>, use_uid <span class="op">=</span> <span class="cn">NULL</span>, retries <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-102">Arguments<a class="anchor" aria-label="anchor" href="#arguments-102"></a></h4>
+<h4 id="arguments-103">Arguments<a class="anchor" aria-label="anchor" href="#arguments-103"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
 
@@ -5277,10 +5356,10 @@ is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-94">Returns<a class="anchor" aria-label="anchor" href="#returns-94"></a></h4>
+<h4 id="returns-96">Returns<a class="anchor" aria-label="anchor" href="#returns-96"></a></h4>
 <p>A <code>list</code> with the fetch contents.</p>
 </div><p></p><div class="section">
-<h4 id="examples-93">Examples<a class="anchor" aria-label="anchor" href="#examples-93"></a></h4>
+<h4 id="examples-95">Examples<a class="anchor" aria-label="anchor" href="#examples-95"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># do a search and fetch the attachments' list of the messages</span></span>
 <span><span class="va">out</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -5305,7 +5384,7 @@ is <code>1</code>.</p></dd>
   vectors. Unlike <code>fetch_attachments()</code>, which parses MIME
   boundaries from the fetched body, this method relies on the parts as
   declared by the server and transfers nothing but the attachments.</p><div class="section">
-<h4 id="usage-104">Usage<a class="anchor" aria-label="anchor" href="#usage-104"></a></h4>
+<h4 id="usage-105">Usage<a class="anchor" aria-label="anchor" href="#usage-105"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">fetch_attachment_parts</span><span class="op">(</span></span>
 <span>  <span class="va">msg_id</span>,</span>
 <span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -5317,7 +5396,7 @@ is <code>1</code>.</p></dd>
 <span>  retries <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-103">Arguments<a class="anchor" aria-label="anchor" href="#arguments-103"></a></h4>
+<h4 id="arguments-104">Arguments<a class="anchor" aria-label="anchor" href="#arguments-104"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message
 ids, or the <code>"$"</code> reference of a saved search.</p></dd>
@@ -5361,12 +5440,12 @@ Default is <code>1</code>.</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-95">Returns<a class="anchor" aria-label="anchor" href="#returns-95"></a></h4>
+<h4 id="returns-97">Returns<a class="anchor" aria-label="anchor" href="#returns-97"></a></h4>
 <p>A <code>data.frame</code> with one row per fetched part: <code>id</code>
   (or <code>uid</code>), <code>part</code>, <code>filename</code>, <code>type</code>,
   <code>size</code> (bytes), and <code>path</code> (or <code>content</code>).</p>
 </div><p></p><div class="section">
-<h4 id="examples-94">Examples<a class="anchor" aria-label="anchor" href="#examples-94"></a></h4>
+<h4 id="examples-96">Examples<a class="anchor" aria-label="anchor" href="#examples-96"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"report"</span>, where <span class="op">=</span> <span class="st">"SUBJECT"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="va">con</span><span class="op">$</span><span class="fu">fetch_attachment_parts</span><span class="op">(</span>local_dir <span class="op">=</span> <span class="st">"~/attachments"</span><span class="op">)</span></span></code></pre></div><p></p></div>
@@ -5377,7 +5456,7 @@ Default is <code>1</code>.</p></dd>
 <p></p><hr><a id="method-ImapCon-fetch_attachments"></a><div class="section">
 <h3 id="imapcon-fetch-attachments-"><code>ImapCon$fetch_attachments()</code><a class="anchor" aria-label="anchor" href="#imapcon-fetch-attachments-"></a></h3>
 <p>Fetch message attachments</p><div class="section">
-<h4 id="usage-105">Usage<a class="anchor" aria-label="anchor" href="#usage-105"></a></h4>
+<h4 id="usage-106">Usage<a class="anchor" aria-label="anchor" href="#usage-106"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">fetch_attachments</span><span class="op">(</span></span>
 <span>  <span class="va">msg_id</span>,</span>
 <span>  use_uid <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -5389,7 +5468,7 @@ Default is <code>1</code>.</p></dd>
 <span>  local_dir <span class="op">=</span> <span class="st">"."</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-104">Arguments<a class="anchor" aria-label="anchor" href="#arguments-104"></a></h4>
+<h4 id="arguments-105">Arguments<a class="anchor" aria-label="anchor" href="#arguments-105"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>msg_id</code></dt>
 <dd><p>A <code>numeric vector</code> containing one or more message ids.</p></dd>
 
@@ -5434,10 +5513,10 @@ Default is <code>"."</code> (the current working directory).</p></dd>
 
 </dl><p></p></div>
 </div><p></p><div class="section">
-<h4 id="returns-96">Returns<a class="anchor" aria-label="anchor" href="#returns-96"></a></h4>
+<h4 id="returns-98">Returns<a class="anchor" aria-label="anchor" href="#returns-98"></a></h4>
 <p>A <code>list</code> with the fetch contents.</p>
 </div><p></p><div class="section">
-<h4 id="examples-95">Examples<a class="anchor" aria-label="anchor" href="#examples-95"></a></h4>
+<h4 id="examples-97">Examples<a class="anchor" aria-label="anchor" href="#examples-97"></a></h4>
 <p></p><div class="r example copy"><div class="sourceCode"><pre><code><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span>
 <span><span class="co"># do a search and fetch the attachments' list of the messages</span></span>
 <span><span class="va">con</span><span class="op">$</span><span class="fu">search_string</span><span class="op">(</span>expr <span class="op">=</span> <span class="st">"@k-state.edu"</span>, where <span class="op">=</span> <span class="st">"FROM"</span><span class="op">)</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
@@ -5454,10 +5533,10 @@ Default is <code>"."</code> (the current working directory).</p></dd>
 <p></p><hr><a id="method-ImapCon-clone"></a><div class="section">
 <h3 id="imapcon-clone-"><code>ImapCon$clone()</code><a class="anchor" aria-label="anchor" href="#imapcon-clone-"></a></h3>
 <p>The objects of this class are cloneable with this method.</p><div class="section">
-<h4 id="usage-106">Usage<a class="anchor" aria-label="anchor" href="#usage-106"></a></h4>
+<h4 id="usage-107">Usage<a class="anchor" aria-label="anchor" href="#usage-107"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">ImapCon</span><span class="op">$</span><span class="fu">clone</span><span class="op">(</span>deep <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
-<h4 id="arguments-105">Arguments<a class="anchor" aria-label="anchor" href="#arguments-105"></a></h4>
+<h4 id="arguments-106">Arguments<a class="anchor" aria-label="anchor" href="#arguments-106"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>deep</code></dt>
 <dd><p>Whether to make a deep clone.</p></dd>
 
@@ -5522,14 +5601,24 @@ Default is <code>"."</code> (the current working directory).</p></dd>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## ------------------------------------------------</span></span></span>
+<span class="r-in"><span><span class="co">## Method `ImapCon$disconnect()`</span></span></span>
+<span class="r-in"><span><span class="co">## ------------------------------------------------</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="va">con</span><span class="op">$</span><span class="fu">disconnect</span><span class="op">(</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co">## ------------------------------------------------</span></span></span>
 <span class="r-in"><span><span class="co">## Method `ImapCon$idle()`</span></span></span>
 <span class="r-in"><span><span class="co">## ------------------------------------------------</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span><span class="st">"INBOX"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="co"># block until something arrives (or 10 minutes pass), then fetch it</span></span></span>
-<span class="r-in"><span><span class="va">ev</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">idle</span><span class="op">(</span>timeout <span class="op">=</span> <span class="fl">600</span>, callback <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">ev</span><span class="op">)</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># return as soon as a message arrives (or after 10 minutes), then fetch it</span></span></span>
+<span class="r-in"><span><span class="va">ev</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">idle</span><span class="op">(</span>timeout <span class="op">=</span> <span class="fl">600</span>, stop_on <span class="op">=</span> <span class="st">"EXISTS"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">)</span><span class="op">)</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_envelope</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">id</span><span class="op">[</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># the same with a callback, which can apply any rule to the events</span></span></span>
+<span class="r-in"><span><span class="va">ev</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">idle</span><span class="op">(</span>timeout <span class="op">=</span> <span class="fl">600</span>, callback <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">ev</span><span class="op">)</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">ev</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"EXISTS"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## ------------------------------------------------</span></span></span>
@@ -6255,6 +6344,19 @@ Default is <code>"."</code> (the current working directory).</p></dd>
 <span class="r-in"><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">parts</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">fetch_bodystructure</span><span class="op">(</span>msg_id <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">parts</span><span class="op">[</span><span class="va">parts</span><span class="op">$</span><span class="va">is_attachment</span>, <span class="op">]</span></span></span>
+<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co">## ------------------------------------------------</span></span></span>
+<span class="r-in"><span><span class="co">## Method `ImapCon$message_text()`</span></span></span>
+<span class="r-in"><span><span class="co">## ------------------------------------------------</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="va">con</span><span class="op">$</span><span class="fu">select_folder</span><span class="op">(</span>folder <span class="op">=</span> <span class="st">"INBOX"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">ids</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">search_since</span><span class="op">(</span>date_char <span class="op">=</span> <span class="st">"01-Jan-2026"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">txt</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">message_text</span><span class="op">(</span><span class="va">ids</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">txt</span><span class="op">$</span><span class="va">text</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="co"># the HTML alternative, as markup</span></span></span>
+<span class="r-in"><span><span class="va">con</span><span class="op">$</span><span class="fu">message_text</span><span class="op">(</span><span class="va">ids</span>, prefer <span class="op">=</span> <span class="st">"html"</span>, strip_html <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## ------------------------------------------------</span></span></span>

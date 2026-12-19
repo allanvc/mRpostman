@@ -35,6 +35,9 @@ curl_perform <- function(url, handle, self) {
   # this call, every time: a flush below may leave a NOOP on it
   tag_before <- debug_tag(self)
   out <- perform_transfer(url, handle, self)
+  # did libcurl cut a line of THIS reply? (read now: a flush below sends
+  # other commands, each of which starts a new record)
+  stripped <- debug_stripped(self)
   tag <- debug_tag(self)
   if (identical(tag, tag_before)) tag <- NULL  # no command went out (unknown)
 
@@ -86,7 +89,16 @@ curl_perform <- function(url, handle, self) {
   # whole: every announced literal is there and the reply ended with its
   # tagged line, or could not go on at all (connection replaced)
   out$complete <- !missing && (closed || reconnected)
+  out$stripped <- stripped
   out
+}
+
+# Did libcurl discard part of a response line of the last command sent? Old
+# versions (before 8.7) do so, silently, for a line longer than the receive
+# buffer: the debug callback sees the note they leave.
+debug_stripped <- function(self) {
+  q <- self$con_debug
+  !is.null(q) && isTRUE(q$stripped)
 }
 
 # The tag of the command most recently sent on the connection, as seen by the

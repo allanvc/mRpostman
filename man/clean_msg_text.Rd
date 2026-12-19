@@ -4,18 +4,38 @@
 \alias{clean_msg_text}
 \title{Extract text from MIME level}
 \usage{
-clean_msg_text(msg_list)
+clean_msg_text(msg_list, encoding = NULL)
 }
 \arguments{
 \item{msg_list}{A \code{list} with the MIME level 1 of the body or text content
 of the messages fetched with \href{#method-fetch_body}{\code{ImapCon$fetch_body()}} or
 \href{#method-fetch_text}{\code{ImapCon$fetch_text()}}.}
+
+\item{encoding}{\code{NULL} (default) or the transfer encoding of the
+text, when the fetched content does not carry its own
+\code{Content-Transfer-Encoding} header: \code{"quoted-printable"},
+\code{"base64"}, or one of \code{"7bit"}, \code{"8bit"} and
+\code{"binary"} for text that is not encoded. It applies to every
+element of \code{msg_list}.}
 }
 \value{
 A \code{list} containing the decoded messages if applicable.
 }
 \description{
 Extract text from MIME level
+}
+\details{
+The transfer encoding is taken, in this order, from the
+  \code{encoding} argument, from the \code{Content-Transfer-Encoding}
+  header of the text part when the fetched content includes it, and from
+  the text itself. The last case is a guess: a body fetched with
+  \code{fetch_text()} or with \code{fetch_body(mime_level = 1)} carries no
+  MIME headers, and ordinary text such as \code{"k=20 and n=41"} is also
+  valid quoted-printable. Such text is decoded only when it shows clear
+  signs of the encoding (see \code{\link{decode_mime_text}}).
+  \code{ImapCon$message_text()} avoids the guess: it reads the structure
+  of each message on the server, fetches the text part, and decodes it
+  with the encoding and the character set the message declares.
 }
 \examples{
 \dontrun{

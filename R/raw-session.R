@@ -260,10 +260,11 @@ raw_idle_events <- function(lines) {
   out
 }
 
-# IDLE loop: returns the events received until `timeout` seconds elapse or
-# `callback` returns FALSE. The IDLE command is renewed every `renew` seconds
+# IDLE loop: returns the events received until `timeout` seconds elapse,
+# `callback` returns FALSE, or an event of one of the `stop_on` types arrives. The IDLE command is renewed every `renew` seconds
 # (servers may drop connections idling for more than ~30 minutes).
-raw_idle <- function(sess, timeout = 300, callback = NULL, renew = 25 * 60) {
+raw_idle <- function(sess, timeout = 300, callback = NULL, renew = 25 * 60,
+                     stop_on = NULL) {
   if (!("IDLE" %in% sess$caps)) {
     stop('The IMAP server does not advertise the "IDLE" capability (RFC 2177).', call. = FALSE)
   }
@@ -289,6 +290,7 @@ raw_idle <- function(sess, timeout = 300, callback = NULL, renew = 25 * 60) {
           res <- callback(ev)
           if (identical(res, FALSE)) keep_going <- FALSE
         }
+        if (!is.null(stop_on) && any(ev$type %in% stop_on)) keep_going <- FALSE
       }
     }
     raw_send(sess, "DONE\r\n")

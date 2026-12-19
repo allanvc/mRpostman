@@ -19,7 +19,7 @@ An IMAP Client for R
 
 ## Overview
 
-`mRpostman` is a session-based IMAP client that implements the full command sets of the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with the optional extensions registered with the Internet Assigned Numbers Authority (IANA), allowing you to perform virtually all e-mail operations from within R. The aim of this package is to pave the way for email data analysis in R. To do so, `mRpostman` makes extensive use of the {curl} package and the libcurl C library. Since version 3.0.0, searches are written as plain R expressions through `query()`, and every method returns a value ready for the analysis stage.
+`mRpostman` is a session-based IMAP client that implements the full command sets of the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with most of the optional extensions registered with the Internet Assigned Numbers Authority (IANA; the section on optional extensions below lists which ones), so that message search, retrieval, decoding, and mailbox management can be performed from within R. The aim of this package is to pave the way for email data analysis in R. To do so, `mRpostman` makes extensive use of the {curl} package and the libcurl C library. Since version 3.0.0, searches are written as plain R expressions through `query()`, and every method returns a value ready for the analysis stage.
 
 `mRpostman`’s official website: <https://allanvc.github.io/mRpostman/>
 
@@ -64,10 +64,10 @@ The main groups, in the shape the package has since 3.0.0:
 
   - **connection**: `configure_imap()` (including the connection-level defaults `use_uid`, `mute`, and `retries`), `disconnect()`, the `reset_*()` setters;
   - **search**: `query()`, an ordinary R expression such as `con$query((subject == "budget" | "budget 3") & flag != "SEEN")`; `search()` with the criteria constructors (`string()`, `before()`, `flag()`, `verbatim()`, …) combined by the native `&`, `|`, and `!`; the older `search_*()` methods and `AND()`/`OR()` keep working as deprecated spellings;
-  - **fetch and decoding**: `fetch_body()`, `fetch_header()`, `fetch_text()`, `fetch_metadata()`, `fetch_envelope()`, `fetch_bodystructure()`, and the decoders `clean_msg_text()` and `decode_mime_header()`;
+  - **fetch and decoding**: `message_text()` (the readable text of each message, located through the `BODYSTRUCTURE` and decoded as the message declares), `fetch_body()`, `fetch_header()`, `fetch_text()`, `fetch_metadata()`, `fetch_envelope()`, `fetch_bodystructure()`, and the decoders `clean_msg_text()` and `decode_mime_header()`;
   - **attachments**: `attachments_manifest()` (list without downloading), `attachments()` (download, guided by the `BODYSTRUCTURE`), and `extract_attachments()` for already-fetched messages;
   - **mailbox management**: folder listing/creation/renaming/status, flags, copy/move/delete, `append_msg()`/`append_msgs()`, expunge;
-  - **server-side computation and events**: `sort()`, `thread()`, the `esearch_*()` aggregates, `idle()` and `notify()` on a dedicated raw-socket route, plus every capability extension registered with IANA (quota, ACL, metadata, CONDSTORE/QRESYNC, and the rest).
+  - **server-side computation and events**: `sort()`, `thread()`, the `esearch_*()` aggregates, `idle()` and `notify()` on a dedicated raw-socket route, plus the optional extensions listed in the table below (quota, ACL, metadata, CONDSTORE/QRESYNC, and others).
 
 ## Supported IMAP commands and capabilities
 
@@ -148,7 +148,17 @@ The IMAP protocol has a **mandatory core** — the IMAP4rev1 commands defined in
 | `APPEND` size guard, `STATUS (APPENDLIMIT)`                                                                                                 | automatic in `append_msg()`/`append_msgs()`; `status(items = "APPENDLIMIT")`                                                                                                                                        | `APPENDLIMIT`                                                 | [7889](https://datatracker.ietf.org/doc/html/rfc7889)                                                         |
 | non-synchronizing literals                                                                                                                  | automatic on the raw-socket methods                                                                                                                                                                                 | `LITERAL+` / `LITERAL-`                                       | [7888](https://datatracker.ietf.org/doc/html/rfc7888)                                                         |
 
-Every capability registered with IANA is covered. The methods marked with an asterisk (\*) are **experimental**: they follow the RFC grammars, but no widely deployed server advertises those capabilities (they are rare, brand new, or were never adopted), so they could not be exercised against a live server. Availability of the others varies by provider: Gmail, for instance, supports every non-experimental extension above **except `SORT` and `THREAD`**, which it has never implemented; to exercise `sort()` and `thread()` you need a server that advertises them (e.g. Dovecot-based hosts, Yandex, or Outlook/Office 365). Announcement-only capabilities (`AUTH=`, `LOGINDISABLED`, `RIGHTS=`, `QUOTA=`, `APPENDLIMIT=n`, `MESSAGELIMIT=`/`SAVELIMIT=`, `IMAPSIEVE=`, `JMAPACCESS`, `INPROGRESS`, `CHILDREN`, `I18NLEVEL=1`, referrals) require no dedicated command and are honored where they matter (folder listings, appends, error reporting). `UIDONLY` (RFC 9586) responses (`UIDFETCH`) are understood after `enable("UIDONLY")`. The raw-socket methods (`idle()`, `notify()`, `append_msgs()`, `append_catenate()`, `fetch_binary()`, `replace_msg()`, `esearch_multi()`, `urlfetch()`, `fetch_convert()`) use TLS exactly like the main connection: an `imaps://` URL, or `use_ssl = TRUE` on an `imap://` URL (`STARTTLS`).
+The methods marked with an asterisk (\*) are **experimental**: they follow the RFC grammars, but no widely deployed server advertises those capabilities (they are rare, brand new, or were never adopted), so they could not be exercised against a live server. Availability of the others varies by provider: Gmail, for instance, supports every non-experimental extension above **except `SORT` and `THREAD`**, which it has never implemented; to exercise `sort()` and `thread()` you need a server that advertises them (e.g. Dovecot-based hosts, Yandex, or Outlook/Office 365).
+
+### Coverage of the IANA capability registry
+
+The [IANA registry of IMAP capabilities](https://www.iana.org/assignments/imap-capabilities/imap-capabilities.xhtml) had 78 entries on 2026-12-19. The comparison below was made by name against that list.
+
+  - **Covered by a method or an argument**: the capabilities in the table above.
+  - **Covered without a dedicated method**: `IMAP4rev1` and `IMAP4rev2` (the base protocols), `STARTTLS` (`use_ssl = TRUE` on an `imap://` URL), the `AUTH=` mechanisms and `SASL-IR` (through libcurl), `LOGINDISABLED` (enforced by libcurl), `WITHIN` (`older_than()` and `younger_than()`), `UTF8=ACCEPT` (enabled automatically for a search with non-ASCII text), `UIDONLY` (its `UIDFETCH` responses are understood after `enable("UIDONLY")`), `CHILDREN` (the attributes are part of the folder listings), and `METADATA-SERVER` (`get_metadata()` and `set_metadata()` accept a server that advertises it instead of `METADATA`, for server-level entries).
+  - **Not covered**: `LOGIN-REFERRALS` (RFC 2221), `MAILBOX-REFERRALS` (RFC 2193), `LIST-METADATA` (RFC 9590), `URL-PARTIAL` (RFC 5550), `URLAUTH=BINARY` (RFC 5524), `UTF8=ONLY` (RFC 9755), and the obsolete `UTF8=ALL`, `UTF8=APPEND` and `UTF8=USER` (RFC 5738). Six registered capabilities only announce a property of the server and define no command; the package does not read them: `I18NLEVEL=1`, `IMAPSIEVE=`, `INPROGRESS`, `JMAPACCESS`, `MESSAGELIMIT=` and `SAVELIMIT=`. `QUOTASET` is not read either: `set_quota()` is gated on `QUOTA`.
+
+The raw-socket methods (`idle()`, `notify()`, `append_msgs()`, `append_catenate()`, `fetch_binary()`, `replace_msg()`, `esearch_multi()`, `urlfetch()`, `fetch_convert()`) use TLS exactly like the main connection: an `imaps://` URL, or `use_ssl = TRUE` on an `imap://` URL (`STARTTLS`).
 
 ## Installation
 
@@ -215,9 +225,10 @@ Fields cover `subject`, `from`, `to`, `body`, `text`, `flag`, `size`, `age`, the
 
 ``` r
 texts <- con$query(subject == "invoice" & age < 30 * 86400) %>%
-  con$fetch_text() %>%
-  clean_msg_text() # transfer encoding and charset decoded, plain character vector
+  con$message_text() # one row per message: uid, part, type, charset, encoding, text
 ```
+
+`message_text()` asks the server for the structure of each message, fetches only the part that holds the text (attachments are not downloaded), and decodes it with the transfer encoding and the character set the message declares. A message without a text part has `NA` in the `text` column. `fetch_text()` followed by `clean_msg_text()` remains available for work on the raw body.
 
 ### 4\) Attachments
 
@@ -242,13 +253,17 @@ Server-side `sort()` and `thread()`, the `esearch_*()` aggregates, `idle()`/`not
 
 ## Known bugs
 
-  - *search results truncation*: This is a [libcurl’s known bug](https://curl.se/docs/knownbugs.html#IMAP_SEARCH_ALL_truncated_respon) which causes the search results to be truncated when there is a large number of message ids returned. To circumvent this problem, you can set a higher `buffersize` value, increasing the buffer capacity, and `verbose = TRUE` for monitoring the server response for truncated results when executing a search. When possible, `mRpostman` tries to issue a warning for possible truncated values.
+  - *long search results*: libcurl does not accept a response line of unlimited length, and a `SEARCH` that matches many thousands of messages is answered in one line. Before version 8.7 libcurl [silently discards part of such a line](https://curl.se/docs/knownbugs.html#IMAP_SEARCH_ALL_truncated_respon); later versions fail instead. Since 3.1.0 `mRpostman` detects both cases and repeats the search in a form whose reply fits (the condensed `ESEARCH` form when the server offers it, otherwise by ranges of ids), so the complete result is returned without any setting. Other commands whose reply is cut fail with an error instead of returning a partial result.
 
   - *`verbose = TRUE` malfunction on Windows*: This seems to be related to the [{curl} R package](https://github.com/jeroen/curl/issues/230). When using the `verbose = TRUE` on Windows, the flow of information between the IMAP server and the R session presents an intermittent behavior, which causes it to not be shown on the console, or with a considerable delay.
 
   - *shared mailbox access not working*: This seems to be another [libcurl’s bug](https://github.com/allanvc/mRpostman/issues/2), although more tests need to be done to confirm it. It does not allow the user to connect to a shared mailbox. To circumvent this, if the shared mailbox has a password associated with it, you can try a direct regular connection.
 
   - *`xoauth2_bearer` SASL error*: This is related to [old libcurl’s versions](https://curl.se/bug/?i=2487) which causes the access token to not be properly passed to the server. This bug was fixed in libcurl 7.65.0. The problem is that many Linux distributions, such as Ubuntu 18.04, still provide libcurl 7.58.0 in their official distribution (libcurl4-openssl-dev). If you use a newer Linux distro such as Ubuntu 20.04, you should be fine as the distributed libcurl’s version will be above 7.65.0. Another alternative is to use plain authentication instead of OAuth2.0.
+
+## Contributing and support
+
+Bug reports, questions and pull requests are welcome at <https://github.com/allanvc/mRpostman/issues>. The [contributing guide](https://github.com/allanvc/mRpostman/blob/master/.github/CONTRIBUTING.md) says what to include in a report, how the code is organized, how to run the tests (they need no mail server), and what to expect in terms of support.
 
 ## License
 

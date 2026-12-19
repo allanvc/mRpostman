@@ -1,8 +1,8 @@
 Package: mRpostman
 Type: Package
 Title: An IMAP Client for R
-Version: 3.0.1
-Date: 2026-11-04
+Version: 3.1.0
+Date: 2026-12-19
 Authors@R: c(
     person(given="Allan", family="Quadros",
     role = c("aut", "cre"),
@@ -14,10 +14,11 @@ Authors@R: c(
     role = c("ctb"))
     )
 Description: A session-based IMAP client that implements the full command sets of
-    the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with the
-    optional extensions registered with the Internet Assigned Numbers
-    Authority, allowing virtually all e-mail operations to be performed from
-    within R, paving the way for e-mail data analysis.
+    the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with
+    most of the optional extensions registered with the Internet Assigned
+    Numbers Authority (the README lists which ones), so that message search,
+    retrieval, decoding, and mailbox management can be performed from within
+    R, paving the way for e-mail data analysis.
 License: GPL-3
 Encoding: UTF-8
 Imports: curl,

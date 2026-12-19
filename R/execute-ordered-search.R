@@ -1,9 +1,8 @@
 #' Execution engine for the SORT and THREAD commands
 #'
 #' Mirrors \code{execute_search()} (same request / folder-reselect / retry
-#' logic) but delegates response parsing to \code{parser} and, crucially, does
-#' \strong{not} apply \code{fix_search_stripping()} — SORT/THREAD responses are
-#' ordered/grouped by the server and must not be re-sorted.
+#' logic) but delegates response parsing to \code{parser}. SORT/THREAD
+#' responses are ordered/grouped by the server and are never re-sorted.
 #' @param self The R6 connection object.
 #' @param url A string containing the connection url.
 #' @param handle A curl handle with the custom request already defined.

@@ -96,7 +96,11 @@ configure_imap(
     
     Connection-level default for the `retries` argument of the methods
     (number of attempts to connect and execute a command). Each call can
-    still override it. Default is `1`.
+    still override it. Default is `1`. Commands whose repetition would
+    repeat their effect (`COPY`, `MOVE`, `APPEND`, and the creation,
+    deletion and renaming of folders) are only sent again when the
+    failure happened before the command reached the server; otherwise
+    the call fails with an error of class `mRpostman_outcome_unknown`.
 
   - ...:
     

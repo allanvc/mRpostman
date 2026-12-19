@@ -42,11 +42,14 @@ IMAP port as `1430` on the host:
 
 ``` sh
 docker build -t mrpostman-sandbox .
-docker run -d --name mrpostman-sandbox -p 1430:143 mrpostman-sandbox
+docker run -d --name mrpostman-sandbox -p 127.0.0.1:1430:143 mrpostman-sandbox
 ```
 
 The server accepts **any username** with the password `sandbox`, and
-each username gets its own empty mailbox.
+each username gets its own empty mailbox. Because the password is
+public, the port is published on `127.0.0.1` only: with a bare
+`-p 1430:143`, Docker would publish it on every network interface and
+other machines could reach the server.
 
 ## Connecting
 
@@ -298,7 +301,7 @@ resets everything at once:
 
 ``` sh
 docker rm -f mrpostman-sandbox
-docker run -d --name mrpostman-sandbox -p 1430:143 mrpostman-sandbox
+docker run -d --name mrpostman-sandbox -p 127.0.0.1:1430:143 mrpostman-sandbox
 ```
 
 Either way, a new `populate_sandbox()` call recreates the exact same

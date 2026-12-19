@@ -125,6 +125,9 @@ execute_fetch_loop <- function(self, msg_id, fetch_request, use_uid, write_to_di
     if (is.null(chunked_text) && isFALSE(response$complete)) {
       stop_incomplete_reply(self, adjusted_fetch_request)
     }
+    if (is.null(chunked_text) && isTRUE(response$stripped)) {
+      stop_response_stripped("FETCH")
+    }
 
     if (!is.null(chunked_text)) {
       msg_text <- chunked_text

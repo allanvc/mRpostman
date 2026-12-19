@@ -17,8 +17,8 @@
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><link href="extra.css" rel="stylesheet">
 <meta property="og:title" content="An IMAP Client for R">
-<meta name="description" content="A session-based IMAP client that implements the full command sets of the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with the optional extensions registered with the Internet Assigned Numbers Authority, allowing virtually all e-mail operations to be performed from within R, paving the way for e-mail data analysis.">
-<meta property="og:description" content="A session-based IMAP client that implements the full command sets of the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with the optional extensions registered with the Internet Assigned Numbers Authority, allowing virtually all e-mail operations to be performed from within R, paving the way for e-mail data analysis.">
+<meta name="description" content="A session-based IMAP client that implements the full command sets of the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with most of the optional extensions registered with the Internet Assigned Numbers Authority (the README lists which ones), so that message search, retrieval, decoding, and mailbox management can be performed from within R, paving the way for e-mail data analysis.">
+<meta property="og:description" content="A session-based IMAP client that implements the full command sets of the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with most of the optional extensions registered with the Internet Assigned Numbers Authority (the README lists which ones), so that message search, retrieval, decoding, and mailbox management can be performed from within R, paving the way for e-mail data analysis.">
 <meta property="og:image" content="https://allanvc.github.io/mRpostman/logo.png">
 </head>
 <body>
@@ -29,7 +29,7 @@
 
     <a class="navbar-brand me-2" href="index.html">mRpostman</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,7 +71,7 @@
 <div class="section level2">
 <h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
 </h2>
-<p><code>mRpostman</code> is a session-based IMAP client that implements the full command sets of the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with the optional extensions registered with the Internet Assigned Numbers Authority (IANA), allowing you to perform virtually all e-mail operations from within R. The aim of this package is to pave the way for email data analysis in R. To do so, <code>mRpostman</code> makes extensive use of the {curl} package and the libcurl C library. Since version 3.0.0, searches are written as plain R expressions through <code>query()</code>, and every method returns a value ready for the analysis stage.</p>
+<p><code>mRpostman</code> is a session-based IMAP client that implements the full command sets of the IMAP4rev2 (RFC 9051) and IMAP4rev1 (RFC 3501) protocols, along with most of the optional extensions registered with the Internet Assigned Numbers Authority (IANA; the section on optional extensions below lists which ones), so that message search, retrieval, decoding, and mailbox management can be performed from within R. The aim of this package is to pave the way for email data analysis in R. To do so, <code>mRpostman</code> makes extensive use of the {curl} package and the libcurl C library. Since version 3.0.0, searches are written as plain R expressions through <code>query()</code>, and every method returns a value ready for the analysis stage.</p>
 <p><code>mRpostman</code>’s official website: <a href="https://allanvc.github.io/mRpostman/" class="uri">https://allanvc.github.io/mRpostman/</a></p>
 <p>Cite <code>mRpostman</code>: A. V. C. Quadros, “mRpostman: An IMAP Client for R”, Journal of Open Research Software, vol. 12, no. 1, p. 4, 2024, doi: 10.5334/jors.480. <a href="https://doi.org/10.5334/jors.480" class="external-link">http</a>. Refer to <code>citation("mRpostman")</code>.</p>
 </div>
@@ -160,13 +160,13 @@
 <li>
 <strong>search</strong>: <code>query()</code>, an ordinary R expression such as <code>con$query((subject == "budget" | "budget 3") &amp; flag != "SEEN")</code>; <code><a href="https://rdrr.io/r/base/search.html" class="external-link">search()</a></code> with the criteria constructors (<code><a href="reference/string.html">string()</a></code>, <code><a href="reference/before.html">before()</a></code>, <code><a href="reference/flag.html">flag()</a></code>, <code><a href="reference/verbatim.html">verbatim()</a></code>, …) combined by the native <code>&amp;</code>, <code>|</code>, and <code>!</code>; the older <code>search_*()</code> methods and <code><a href="reference/AND.html">AND()</a></code>/<code><a href="reference/OR.html">OR()</a></code> keep working as deprecated spellings;</li>
 <li>
-<strong>fetch and decoding</strong>: <code>fetch_body()</code>, <code>fetch_header()</code>, <code>fetch_text()</code>, <code>fetch_metadata()</code>, <code>fetch_envelope()</code>, <code>fetch_bodystructure()</code>, and the decoders <code><a href="reference/clean_msg_text.html">clean_msg_text()</a></code> and <code><a href="reference/decode_mime_header.html">decode_mime_header()</a></code>;</li>
+<strong>fetch and decoding</strong>: <code>message_text()</code> (the readable text of each message, located through the <code>BODYSTRUCTURE</code> and decoded as the message declares), <code>fetch_body()</code>, <code>fetch_header()</code>, <code>fetch_text()</code>, <code>fetch_metadata()</code>, <code>fetch_envelope()</code>, <code>fetch_bodystructure()</code>, and the decoders <code><a href="reference/clean_msg_text.html">clean_msg_text()</a></code> and <code><a href="reference/decode_mime_header.html">decode_mime_header()</a></code>;</li>
 <li>
 <strong>attachments</strong>: <code>attachments_manifest()</code> (list without downloading), <code>attachments()</code> (download, guided by the <code>BODYSTRUCTURE</code>), and <code><a href="reference/extract_attachments.html">extract_attachments()</a></code> for already-fetched messages;</li>
 <li>
 <strong>mailbox management</strong>: folder listing/creation/renaming/status, flags, copy/move/delete, <code>append_msg()</code>/<code>append_msgs()</code>, expunge;</li>
 <li>
-<strong>server-side computation and events</strong>: <code><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort()</a></code>, <code>thread()</code>, the <code>esearch_*()</code> aggregates, <code>idle()</code> and <code>notify()</code> on a dedicated raw-socket route, plus every capability extension registered with IANA (quota, ACL, metadata, CONDSTORE/QRESYNC, and the rest).</li>
+<strong>server-side computation and events</strong>: <code><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort()</a></code>, <code>thread()</code>, the <code>esearch_*()</code> aggregates, <code>idle()</code> and <code>notify()</code> on a dedicated raw-socket route, plus the optional extensions listed in the table below (quota, ACL, metadata, CONDSTORE/QRESYNC, and others).</li>
 </ul>
 </div>
 <div class="section level2">
@@ -669,7 +669,21 @@
 </tr>
 </tbody>
 </table>
-<p>Every capability registered with IANA is covered. The methods marked with an asterisk (*) are <strong>experimental</strong>: they follow the RFC grammars, but no widely deployed server advertises those capabilities (they are rare, brand new, or were never adopted), so they could not be exercised against a live server. Availability of the others varies by provider: Gmail, for instance, supports every non-experimental extension above <strong>except <code>SORT</code> and <code>THREAD</code></strong>, which it has never implemented; to exercise <code><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort()</a></code> and <code>thread()</code> you need a server that advertises them (e.g. Dovecot-based hosts, Yandex, or Outlook/Office 365). Announcement-only capabilities (<code>AUTH=</code>, <code>LOGINDISABLED</code>, <code>RIGHTS=</code>, <code>QUOTA=</code>, <code>APPENDLIMIT=n</code>, <code>MESSAGELIMIT=</code>/<code>SAVELIMIT=</code>, <code>IMAPSIEVE=</code>, <code>JMAPACCESS</code>, <code>INPROGRESS</code>, <code>CHILDREN</code>, <code>I18NLEVEL=1</code>, referrals) require no dedicated command and are honored where they matter (folder listings, appends, error reporting). <code>UIDONLY</code> (RFC 9586) responses (<code>UIDFETCH</code>) are understood after <code>enable("UIDONLY")</code>. The raw-socket methods (<code>idle()</code>, <code>notify()</code>, <code>append_msgs()</code>, <code>append_catenate()</code>, <code>fetch_binary()</code>, <code>replace_msg()</code>, <code>esearch_multi()</code>, <code>urlfetch()</code>, <code>fetch_convert()</code>) use TLS exactly like the main connection: an <code>imaps://</code> URL, or <code>use_ssl = TRUE</code> on an <code>imap://</code> URL (<code>STARTTLS</code>).</p>
+<p>The methods marked with an asterisk (*) are <strong>experimental</strong>: they follow the RFC grammars, but no widely deployed server advertises those capabilities (they are rare, brand new, or were never adopted), so they could not be exercised against a live server. Availability of the others varies by provider: Gmail, for instance, supports every non-experimental extension above <strong>except <code>SORT</code> and <code>THREAD</code></strong>, which it has never implemented; to exercise <code><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort()</a></code> and <code>thread()</code> you need a server that advertises them (e.g. Dovecot-based hosts, Yandex, or Outlook/Office 365).</p>
+</div>
+<div class="section level3">
+<h3 id="coverage-of-the-iana-capability-registry">Coverage of the IANA capability registry<a class="anchor" aria-label="anchor" href="#coverage-of-the-iana-capability-registry"></a>
+</h3>
+<p>The <a href="https://www.iana.org/assignments/imap-capabilities/imap-capabilities.xhtml" class="external-link">IANA registry of IMAP capabilities</a> had 78 entries on 2026-12-19. The comparison below was made by name against that list.</p>
+<ul>
+<li>
+<strong>Covered by a method or an argument</strong>: the capabilities in the table above.</li>
+<li>
+<strong>Covered without a dedicated method</strong>: <code>IMAP4rev1</code> and <code>IMAP4rev2</code> (the base protocols), <code>STARTTLS</code> (<code>use_ssl = TRUE</code> on an <code>imap://</code> URL), the <code>AUTH=</code> mechanisms and <code>SASL-IR</code> (through libcurl), <code>LOGINDISABLED</code> (enforced by libcurl), <code>WITHIN</code> (<code><a href="reference/older_than.html">older_than()</a></code> and <code><a href="reference/younger_than.html">younger_than()</a></code>), <code>UTF8=ACCEPT</code> (enabled automatically for a search with non-ASCII text), <code>UIDONLY</code> (its <code>UIDFETCH</code> responses are understood after <code>enable("UIDONLY")</code>), <code>CHILDREN</code> (the attributes are part of the folder listings), and <code>METADATA-SERVER</code> (<code>get_metadata()</code> and <code>set_metadata()</code> accept a server that advertises it instead of <code>METADATA</code>, for server-level entries).</li>
+<li>
+<strong>Not covered</strong>: <code>LOGIN-REFERRALS</code> (RFC 2221), <code>MAILBOX-REFERRALS</code> (RFC 2193), <code>LIST-METADATA</code> (RFC 9590), <code>URL-PARTIAL</code> (RFC 5550), <code>URLAUTH=BINARY</code> (RFC 5524), <code>UTF8=ONLY</code> (RFC 9755), and the obsolete <code>UTF8=ALL</code>, <code>UTF8=APPEND</code> and <code>UTF8=USER</code> (RFC 5738). Six registered capabilities only announce a property of the server and define no command; the package does not read them: <code>I18NLEVEL=1</code>, <code>IMAPSIEVE=</code>, <code>INPROGRESS</code>, <code>JMAPACCESS</code>, <code>MESSAGELIMIT=</code> and <code>SAVELIMIT=</code>. <code>QUOTASET</code> is not read either: <code>set_quota()</code> is gated on <code>QUOTA</code>.</li>
+</ul>
+<p>The raw-socket methods (<code>idle()</code>, <code>notify()</code>, <code>append_msgs()</code>, <code>append_catenate()</code>, <code>fetch_binary()</code>, <code>replace_msg()</code>, <code>esearch_multi()</code>, <code>urlfetch()</code>, <code>fetch_convert()</code>) use TLS exactly like the main connection: an <code>imaps://</code> URL, or <code>use_ssl = TRUE</code> on an <code>imap://</code> URL (<code>STARTTLS</code>).</p>
 </div>
 </div>
 <div class="section level2">
@@ -733,8 +747,8 @@
 </h3>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">texts</span> <span class="op">&lt;-</span> <span class="va">con</span><span class="op">$</span><span class="fu">query</span><span class="op">(</span><span class="va">subject</span> <span class="op">==</span> <span class="st">"invoice"</span> <span class="op">&amp;</span> <span class="va">age</span> <span class="op">&lt;</span> <span class="fl">30</span> <span class="op">*</span> <span class="fl">86400</span><span class="op">)</span> <span class="op"><a href="reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="va">con</span><span class="op">$</span><span class="fu">fetch_text</span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="reference/clean_msg_text.html">clean_msg_text</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># transfer encoding and charset decoded, plain character vector</span></span></code></pre></div>
+<span>  <span class="va">con</span><span class="op">$</span><span class="fu">message_text</span><span class="op">(</span><span class="op">)</span> <span class="co"># one row per message: uid, part, type, charset, encoding, text</span></span></code></pre></div>
+<p><code>message_text()</code> asks the server for the structure of each message, fetches only the part that holds the text (attachments are not downloaded), and decodes it with the transfer encoding and the character set the message declares. A message without a text part has <code>NA</code> in the <code>text</code> column. <code>fetch_text()</code> followed by <code><a href="reference/clean_msg_text.html">clean_msg_text()</a></code> remains available for work on the raw body.</p>
 </div>
 <div class="section level3">
 <h3 id="4-attachments">4) Attachments<a class="anchor" aria-label="anchor" href="#4-attachments"></a>
@@ -765,11 +779,16 @@
 <h2 id="known-bugs">Known bugs<a class="anchor" aria-label="anchor" href="#known-bugs"></a>
 </h2>
 <ul>
-<li><p><em>search results truncation</em>: This is a <a href="https://curl.se/docs/knownbugs.html#IMAP_SEARCH_ALL_truncated_respon" class="external-link">libcurl’s known bug</a> which causes the search results to be truncated when there is a large number of message ids returned. To circumvent this problem, you can set a higher <code>buffersize</code> value, increasing the buffer capacity, and <code>verbose = TRUE</code> for monitoring the server response for truncated results when executing a search. When possible, <code>mRpostman</code> tries to issue a warning for possible truncated values.</p></li>
+<li><p><em>long search results</em>: libcurl does not accept a response line of unlimited length, and a <code>SEARCH</code> that matches many thousands of messages is answered in one line. Before version 8.7 libcurl <a href="https://curl.se/docs/knownbugs.html#IMAP_SEARCH_ALL_truncated_respon" class="external-link">silently discards part of such a line</a>; later versions fail instead. Since 3.1.0 <code>mRpostman</code> detects both cases and repeats the search in a form whose reply fits (the condensed <code>ESEARCH</code> form when the server offers it, otherwise by ranges of ids), so the complete result is returned without any setting. Other commands whose reply is cut fail with an error instead of returning a partial result.</p></li>
 <li><p><em><code>verbose = TRUE</code> malfunction on Windows</em>: This seems to be related to the <a href="https://github.com/jeroen/curl/issues/230" class="external-link">{curl} R package</a>. When using the <code>verbose = TRUE</code> on Windows, the flow of information between the IMAP server and the R session presents an intermittent behavior, which causes it to not be shown on the console, or with a considerable delay.</p></li>
 <li><p><em>shared mailbox access not working</em>: This seems to be another <a href="https://github.com/allanvc/mRpostman/issues/2" class="external-link">libcurl’s bug</a>, although more tests need to be done to confirm it. It does not allow the user to connect to a shared mailbox. To circumvent this, if the shared mailbox has a password associated with it, you can try a direct regular connection.</p></li>
 <li><p><em><code>xoauth2_bearer</code> SASL error</em>: This is related to <a href="https://curl.se/bug/?i=2487" class="external-link">old libcurl’s versions</a> which causes the access token to not be properly passed to the server. This bug was fixed in libcurl 7.65.0. The problem is that many Linux distributions, such as Ubuntu 18.04, still provide libcurl 7.58.0 in their official distribution (libcurl4-openssl-dev). If you use a newer Linux distro such as Ubuntu 20.04, you should be fine as the distributed libcurl’s version will be above 7.65.0. Another alternative is to use plain authentication instead of OAuth2.0.</p></li>
 </ul>
+</div>
+<div class="section level2">
+<h2 id="contributing-and-support">Contributing and support<a class="anchor" aria-label="anchor" href="#contributing-and-support"></a>
+</h2>
+<p>Bug reports, questions and pull requests are welcome at <a href="https://github.com/allanvc/mRpostman/issues" class="external-link uri">https://github.com/allanvc/mRpostman/issues</a>. The <a href="https://github.com/allanvc/mRpostman/blob/master/.github/CONTRIBUTING.md" class="external-link">contributing guide</a> says what to include in a report, how the code is organized, how to run the tests (they need no mail server), and what to expect in terms of support.</p>
 </div>
 <div class="section level2">
 <h2 id="license">License<a class="anchor" aria-label="anchor" href="#license"></a>
@@ -802,6 +821,12 @@
 </ul>
 </div>
 
+<div class="community">
+<h2 data-toc-skip>Community</h2>
+<ul class="list-unstyled">
+<li><a href="CONTRIBUTING.html">Contributing guide</a></li>
+</ul>
+</div>
 
 <div class="citation">
 <h2 data-toc-skip>Citation</h2>

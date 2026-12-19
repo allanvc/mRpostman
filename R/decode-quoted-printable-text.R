@@ -107,11 +107,10 @@ decode_quoted_printable_text <- function (qp_encoded, charset = NULL) {
   # Windows-1254 (Turkish)
   windows_1254_present <- any(sapply(windows_1254_codes, grepl, qp_encoded, fixed = TRUE))
 
-  # qp_encoded <- tolower(qp_encoded)
-  qp_encoded_split <- unlist(strsplit(qp_encoded, " "))
-  # using split will be important when trying to decode a sentence with capital letters
-
-  decoded_string <- stringi::stri_replace_all_fixed(qp_encoded_split, qp_before, qp_after, vectorize_all=FALSE)
+  # the escapes are reversed in one pass over the bytes: replacing the codes
+  # one after the other would decode twice ("=3D41" is "=41", not "A")
+  decoded_bytes <- qp_decode_raw(qp_encoded)
+  decoded_string <- rawToChar(decoded_bytes[decoded_bytes != as.raw(0L)])
 
   if (!is.null(charset)) {
     # MIME Content-Type declares the charset: trust it (any iconv-supported

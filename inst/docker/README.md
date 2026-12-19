@@ -19,8 +19,12 @@ From this folder (`system.file("docker", package = "mRpostman")`):
 
 ```sh
 docker build -t mrpostman-sandbox .
-docker run -d --name mrpostman-sandbox -p 1430:143 mrpostman-sandbox
+docker run -d --name mrpostman-sandbox -p 127.0.0.1:1430:143 mrpostman-sandbox
 ```
+
+The port is published on `127.0.0.1` only. The sandbox accepts any username
+with a public password, so it must not be reachable from other machines
+(a bare `-p 1430:143` would publish it on every network interface).
 
 Populate the mailbox with 200 synthetic messages (any username works; the
 password is always `sandbox`):

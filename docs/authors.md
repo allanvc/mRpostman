@@ -30,12 +30,12 @@ Research Software*, **12**(1), 4.
     }
 
 Quadros A (2026). *mRpostman: An IMAP Client for R*. R package version
-3.0.1, <https://allanvc.github.io/mRpostman/>.
+3.1.0, <https://allanvc.github.io/mRpostman/>.
 
     @Manual{,
       title = {mRpostman: An IMAP Client for R},
       author = {Allan Quadros},
       year = {2026},
-      note = {R package version 3.0.1},
+      note = {R package version 3.1.0},
       url = {https://allanvc.github.io/mRpostman/},
     }

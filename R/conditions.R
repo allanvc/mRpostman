@@ -81,3 +81,33 @@ stop_incomplete_reply <- function(self = NULL, command = NULL) {
                   "). The connection was reset; please retry the command."),
            "response_incomplete")
 }
+
+
+#' A command that must not be repeated failed after it was sent (INTERNAL HELPER)
+#' @param verb The IMAP command name.
+#' @noRd
+stop_outcome_unknown <- function(verb) {
+  stop_mrp(paste0("The connection failed after ", verb, " was sent, so it is ",
+                  "not known whether the server executed it. The command was ",
+                  "not sent again, because a second execution would repeat ",
+                  "its effect. Check the mailbox before repeating the call."),
+           "outcome_unknown", command = verb)
+}
+
+
+#' libcurl discarded part of a long response line (INTERNAL HELPER)
+#'
+#' Raised with the class of a response that is too large, so that callers
+#' with another route (the raw socket of SORT and THREAD) take it.
+#' @param command The IMAP command name, when known.
+#' @noRd
+stop_response_stripped <- function(command = NULL) {
+  stop_mrp(paste0("The response",
+                  if (!is.null(command)) paste0(" to ", command) else "",
+                  " has a line longer than libcurl (", curl::curl_version()$version,
+                  ") accepts, and libcurl discarded part of it. The result ",
+                  "would be incomplete, so it is not returned. Restrict the ",
+                  "command to fewer messages, or increase \"buffersize\" in ",
+                  "configure_imap()."),
+           "response_too_large", command = command, stripped = TRUE)
+}

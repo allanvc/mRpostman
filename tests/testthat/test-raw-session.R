@@ -95,3 +95,49 @@ test_that("BINARY, CATENATE, NOTIFY, and COMPRESS work on the sandbox", {
   expect_true(any(ev$type == "STATUS"))
   con$disconnect()
 })
+
+# a scripted server for raw_idle(): each raw_readline() call returns the next
+# line of the script (NULL = nothing arrived within the wait)
+local_idle_script <- function(lines, .env = parent.frame()) {
+  i <- 0L
+  sent <- character(0)
+  rec <- new.env(parent = emptyenv())
+  testthat::local_mocked_bindings(
+    raw_next_tag = function(sess) "I1",
+    raw_send = function(sess, data) { rec$sent <- c(rec$sent, data); invisible(TRUE) },
+    raw_readline = function(sess, timeout_ms = NULL) {
+      i <<- i + 1L
+      if (i > length(lines)) { Sys.sleep(0.05); return(NULL) }
+      lines[[i]]
+    },
+    .package = "mRpostman", .env = .env)
+  rec
+}
+
+test_that("idle(stop_on = ) returns as soon as an event of that type arrives", {
+  rec <- local_idle_script(list("+ idling", "* 3 FETCH (FLAGS (\\Seen))", "* 8 EXISTS",
+                                "I1 OK Idle completed."))
+  t0 <- Sys.time()
+  ev <- mRpostman:::raw_idle(list(caps = "IDLE"), timeout = 30, stop_on = "EXISTS")
+  expect_lt(as.numeric(difftime(Sys.time(), t0, units = "secs")), 5)
+  expect_identical(ev$type, c("FETCH", "EXISTS"))
+  expect_identical(ev$id, c(3L, 8L))
+  expect_identical(rec$sent, c("I1 IDLE\r\n", "DONE\r\n"))
+})
+
+test_that("without stop_on or callback, idle() waits the whole timeout", {
+  local_idle_script(list("+ idling", "* 8 EXISTS", NULL, NULL, NULL, NULL, NULL, NULL,
+                         NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                         NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                         "I1 OK Idle completed."))
+  t0 <- Sys.time()
+  ev <- tryCatch(mRpostman:::raw_idle(list(caps = "IDLE"), timeout = 1),
+                 error = function(e) e)
+  expect_gte(as.numeric(difftime(Sys.time(), t0, units = "secs")), 0.9)
+})
+
+test_that("idle() validates stop_on", {
+  con <- fake_con()
+  expect_error(mRpostman:::idle_int(con, NULL, 5, NULL, "INBOX", 60, stop_on = "NEWMAIL"),
+               "stop_on")
+})

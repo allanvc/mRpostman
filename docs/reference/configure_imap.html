@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mRpostman</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -136,11 +136,16 @@ call can still override it. Default is <code>FALSE</code>.</p></dd>
 <dt id="arg-retries">retries<a class="anchor" aria-label="anchor" href="#arg-retries"></a></dt>
 <dd><p>Connection-level default for the <code>retries</code> argument
 of the methods (number of attempts to connect and execute a command).
-Each call can still override it. Default is <code>1</code>.</p></dd>
+Each call can still override it. Default is <code>1</code>. Commands whose
+repetition would repeat their effect (<code>COPY</code>, <code>MOVE</code>,
+<code>APPEND</code>, and the creation, deletion and renaming of folders) are
+only sent again when the failure happened before the command reached
+the server; otherwise the call fails with an error of class
+<code>mRpostman_outcome_unknown</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Further curl parameters (see <code><a href="https://jeroen.r-universe.dev/curl/reference/curl_options.html" class="external-link">curl::curl_options</a></code>) that
+<dd><p>Further curl parameters (see <code><a href="https://rdrr.io/pkg/curl/man/curl_options.html" class="external-link">curl::curl_options</a></code>) that
 can be used with the IMAP protocol. Only for advanced users.</p></dd>
 
 </dl></div>

@@ -36,13 +36,18 @@ fetch_metadata_int <- function(self, msg_id, use_uid, attribute, write_to_disk,
              write_to_disk = write_to_disk, keep_in_mem = keep_in_mem,
              mute = mute, retries = retries)
 
-  if (is.null(attribute)) {
-    attribute <- metadata_options()
-  }
-
   # extension attributes are gated on the server capability that defines them
   ext_caps <- c(PREVIEW = "PREVIEW", SAVEDATE = "SAVEDATE", MODSEQ = "CONDSTORE")
   ext_rfcs <- c(PREVIEW = "RFC 8970", SAVEDATE = "RFC 8514", MODSEQ = "RFC 7162")
+
+  if (is.null(attribute)) {
+    # the default is every attribute THIS server can return: an extension
+    # attribute the server does not offer is left out, not an error (the
+    # gate below is for attributes the caller asked for by name)
+    attribute <- default_metadata_attributes(
+      metadata_options(), ext_caps,
+      toupper(get_server_capabilities(self, retries = retries)))
+  }
   for (a in intersect(toupper(attribute), names(ext_caps))) {
     assert_capability(self, ext_caps[[a]],
                       command = paste0('fetch_metadata(attribute = "', a, '")'),
@@ -103,4 +108,13 @@ fetch_metadata_int <- function(self, msg_id, use_uid, attribute, write_to_disk,
     return(msg_list)
   }
 
+}
+
+
+# The metadata attributes fetched by default: all of them, minus the
+# extension attributes whose capability the server does not advertise.
+#' @noRd
+default_metadata_attributes <- function(attributes, ext_caps, caps) {
+  needs <- ext_caps[toupper(attributes)]
+  attributes[is.na(needs) | needs %in% caps]
 }
