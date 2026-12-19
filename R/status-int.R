@@ -29,7 +29,7 @@ status_int <- function(self, name, items, retries) {
   items <- toupper(items)
 
   valid_items <- c("MESSAGES", "RECENT", "UIDNEXT", "UIDVALIDITY", "UNSEEN",
-                   "SIZE", "HIGHESTMODSEQ", "MAILBOXID", "APPENDLIMIT")
+                   "DELETED", "SIZE", "HIGHESTMODSEQ", "MAILBOXID", "APPENDLIMIT")
 
   assertthat::assert_that(
     all(items %in% valid_items),
@@ -39,6 +39,11 @@ status_int <- function(self, name, items, retries) {
   check_args(retries = retries)
 
   # extension items are gated on the capability that defines them
+  if ("DELETED" %in% items) {
+    # a STATUS item of IMAP4rev2 itself (RFC 9051, section 6.3.11)
+    assert_capability(self, "IMAP4rev2", command = 'status(items = "DELETED")',
+                      rfc = "RFC 9051", retries = retries)
+  }
   if ("SIZE" %in% items) {
     assert_capability(self, "STATUS=SIZE", command = 'status(items = "SIZE")',
                       rfc = "RFC 8438", retries = retries)

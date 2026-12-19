@@ -97,3 +97,27 @@ test_that("the error message names the command and points to list_server_capabil
   expect_match(err, "RFC 5256", fixed = TRUE)
   expect_match(err, "list_server_capabilities", fixed = TRUE)
 })
+
+test_that("an IMAP4rev2 server has the extensions that RFC 9051 folded in", {
+  con <- fake_con(c("IMAP4rev2", "AUTH=PLAIN"))
+  caps <- get_server_capabilities(con)
+  expect_true(all(c("MOVE", "ESEARCH", "UIDPLUS", "LIST-STATUS", "STATUS=SIZE",
+                    "NAMESPACE", "UNSELECT", "ENABLE", "IDLE") %in% caps))
+  expect_true(assert_capability(con, "MOVE", command = "move_msg"))
+  expect_true(assert_capability(con, "IMAP4rev2", command = 'status(items = "DELETED")'))
+  # what IMAP4rev2 does not include is still refused
+  expect_error(assert_capability(con, "SORT", command = "sort"), class = "mRpostman_error")
+  # nothing is added twice, and nothing at all for an IMAP4rev1 server
+  both <- fake_con(c("IMAP4rev1", "IMAP4rev2", "MOVE"))
+  expect_identical(sum(toupper(get_server_capabilities(both)) == "MOVE"), 1L)
+  expect_identical(get_server_capabilities(fake_con(gmail_caps)), gmail_caps)
+  expect_error(assert_capability(fake_con(gmail_caps), "IMAP4rev2",
+                                 command = 'status(items = "DELETED")'),
+               "IMAP4rev2")
+})
+
+test_that("subscribed folders are listed with LIST (SUBSCRIBED) where LSUB is gone", {
+  expect_identical(subscribed_list_request(c("IMAP4REV2", "LIST-EXTENDED")),
+                   'LIST (SUBSCRIBED) "" "*"')
+  expect_identical(subscribed_list_request(c("IMAP4REV1")), 'LSUB "" *')
+})

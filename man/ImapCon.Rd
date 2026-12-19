@@ -3755,10 +3755,11 @@ mail folder on the user's mailbox. If no name is passed, the command
 will be executed using the previously selected mail folder name.}
       \item{\code{items}}{A \code{character} vector with the status data items to
 request. Must be a subset of \code{"MESSAGES"}, \code{"RECENT"},
-\code{"UIDNEXT"}, \code{"UIDVALIDITY"}, and \code{"UNSEEN"}, plus the extension items
-\code{"SIZE"} (STATUS=SIZE, RFC 8438) and \code{"HIGHESTMODSEQ"}
-(CONDSTORE, RFC 7162), which require the corresponding capability. Default is
-all of them.}
+\code{"UIDNEXT"}, \code{"UIDVALIDITY"}, and \code{"UNSEEN"}, plus the items
+\code{"DELETED"} (IMAP4rev2, RFC 9051), \code{"SIZE"} (STATUS=SIZE,
+RFC 8438, part of IMAP4rev2) and \code{"HIGHESTMODSEQ"} (CONDSTORE,
+RFC 7162), which require the corresponding capability. Default is
+the first five.}
       \item{\code{retries}}{Number of attempts to connect and execute the command.
 Default is \code{1}.}
       \item{\code{name}}{Deprecated alias of \code{folder}.}

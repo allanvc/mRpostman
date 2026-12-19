@@ -8,13 +8,31 @@
 #' @param retries Number of attempts to connect and execute the command.
 #' @param refresh A \code{logical}. If \code{TRUE}, ignores the cache and
 #'   re-queries the server.
-#' @return A \code{character} vector of capability tokens.
+#' @return A \code{character} vector of capability tokens: those the server
+#'   advertised, plus, on an IMAP4rev2 server, the extensions that IMAP4rev2
+#'   includes (see \code{with_implied_capabilities()}).
 #' @noRd
 get_server_capabilities <- function(self, retries = 1, refresh = FALSE) {
   if (isTRUE(refresh) || is.null(self$server_capabilities)) {
     self$server_capabilities <- list_server_capabilities_int(self, retries)
   }
-  self$server_capabilities
+  with_implied_capabilities(self$server_capabilities)
+}
+
+# The extensions that RFC 9051 made part of IMAP4rev2 (its Appendix E, items
+# 2 and 3). A server that advertises IMAP4rev2 has them and is not required
+# to list them one by one.
+#' @noRd
+imap4rev2_implied_capabilities <- function() {
+  c("NAMESPACE", "UNSELECT", "UIDPLUS", "ESEARCH", "SEARCHRES", "ENABLE",
+    "IDLE", "SASL-IR", "LIST-EXTENDED", "LIST-STATUS", "MOVE", "LITERAL-",
+    "STATUS=SIZE")
+}
+
+#' @noRd
+with_implied_capabilities <- function(caps) {
+  if (!("IMAP4REV2" %in% toupper(caps))) return(caps)
+  c(caps, setdiff(imap4rev2_implied_capabilities(), toupper(caps)))
 }
 
 #' Assert the server advertises a capability required by an extension (INTERNAL HELPER)
