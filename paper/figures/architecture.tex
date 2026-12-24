@@ -1,0 +1,58 @@
+% Source of architecture.pdf / architecture.png (Figure 1 of paper.md).
+% Build: pdflatex architecture.tex && pdftoppm -png -r 300 -singlefile architecture.pdf architecture
+% The command and the reply are those of paper_example.R on the test server.
+\documentclass[border=6pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
+\definecolor{ifaceB}{RGB}{47,105,160}\definecolor{ifaceF}{RGB}{228,240,250}
+\definecolor{pureB}{RGB}{56,132,72}\definecolor{pureF}{RGB}{230,245,232}
+\definecolor{engB}{RGB}{196,138,30}\definecolor{engF}{RGB}{253,241,213}
+\definecolor{traB}{RGB}{192,88,32}\definecolor{traF}{RGB}{251,228,208}
+\definecolor{srvB}{RGB}{80,80,110}\definecolor{srvF}{RGB}{232,232,240}
+\begin{document}
+\begin{tikzpicture}[
+  font=\sffamily, align=center,
+  head/.style={rectangle, rounded corners=3pt, thick, text width=3.15cm, inner sep=5pt,
+               font=\sffamily\small\bfseries, minimum height=0.85cm},
+  sub/.style={text width=3.4cm, font=\sffamily\scriptsize, text=black!75, inner sep=2pt},
+  msg/.style={-{Stealth[length=2.4mm]}, very thick},
+  ret/.style={-{Stealth[length=2.4mm]}, very thick, densely dashed},
+  mlab/.style={font=\ttfamily\scriptsize, fill=white, inner sep=2pt},
+  slab/.style={font=\sffamily\scriptsize\itshape, text=black!60, fill=white, inner sep=2pt},
+  life/.style={densely dotted, black!40, thick}]
+
+  \node[head, draw=black!60, fill=black!6]   (Lus) at (-7.6, 0) {Script};
+  \node[head, draw=ifaceB, fill=ifaceF]      (Lco) at (-3.8, 0) {\texttt{ImapCon}};
+  \node[head, draw=pureB, fill=pureF]        (Lpu) at (0.0, 0)  {stateless functions};
+  \node[head, draw=traB, fill=traF]          (Lcu) at (3.8, 0)  {libcurl};
+  \node[head, draw=srvB, fill=srvF]          (Lsv) at (7.6, 0)  {IMAP server};
+
+  \node[sub, below=0.06cm of Lco] {R6 session object with the\\ connection, selected folder,\\ announced capabilities, and\\ 105 public methods};
+  \node[sub, below=0.06cm of Lpu] {query translation,\\ search criteria,\\ parsers, decoders};
+  \node[sub, below=0.06cm of Lcu] {TLS and certificate\\ verification for every\\ connection};
+  \node[sub, below=0.06cm of Lsv] {a mail provider, or the\\ test server of the package};
+
+  \foreach \l/\ystart in {Lus/-0.5, Lco/-1.65, Lpu/-1.35, Lcu/-1.35, Lsv/-1.1}
+    \draw[life] (\l.south |- 0,\ystart) -- (\l.south |- 0,-8.45);
+
+  \draw[msg, ifaceB] (Lus.south |- 0,-2.75) -- (Lco.south |- 0,-2.75)
+    node[mlab, midway, yshift=8pt] {con\$query(subject == "invoice" \& ...)};
+  \draw[msg, pureB] (Lco.south |- 0,-3.45) -- (Lpu.south |- 0,-3.45)
+    node[slab, midway, yshift=8pt] {translate the expression};
+  \draw[ret, pureB] (Lpu.south |- 0,-4.15) -- (Lco.south |- 0,-4.15)
+    node[mlab, midway, yshift=8pt] {(((SUBJECT "invoice") (UNSEEN)) ...};
+  \draw[msg, traB] (Lco.south |- 0,-4.9) -- (Lcu.south |- 0,-4.9)
+    node[slab, midway, yshift=8pt] {command, as a libcurl request};
+  \draw[msg, srvB] (Lcu.south |- 0,-5.65) -- (Lsv.south |- 0,-5.65)
+    node[mlab, midway, yshift=8pt] {UID SEARCH ...};
+  \draw[ret, srvB] (Lsv.south |- 0,-6.35) -- (Lcu.south |- 0,-6.35)
+    node[mlab, midway, yshift=8pt] {* SEARCH 96};
+  \draw[ret, traB] (Lcu.south |- 0,-7.05) -- (Lpu.south |- 0,-7.05)
+    node[slab, midway, yshift=8pt] {reply, rebuilt in the order sent};
+  \draw[ret, pureB] (Lpu.south |- 0,-7.75) -- (Lco.south |- 0,-7.75)
+    node[slab, midway, yshift=8pt] {parsed into an integer vector};
+  \draw[ret, ifaceB] (Lco.south |- 0,-8.45) -- (Lus.south |- 0,-8.45)
+    node[mlab, midway, yshift=8pt] {96L};
+\end{tikzpicture}
+\end{document}

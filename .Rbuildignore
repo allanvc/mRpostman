@@ -15,3 +15,5 @@
 ^src/Makevars$
 ^\.claude$
 ^CRAN-SUBMISSION$
+^LICENSE\.md$
+^paper$
