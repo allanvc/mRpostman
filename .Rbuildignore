@@ -13,7 +13,8 @@
 ^\.[a-z]+$
 ^C[A-Z]+.*\.md$
 ^src/Makevars$
-^\.claude$
 ^CRAN-SUBMISSION$
 ^LICENSE\.md$
 ^paper$
+\.gcda$
+\.gcno$

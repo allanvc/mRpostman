@@ -11,7 +11,7 @@ length(setdiff(names(ImapCon$public_methods),
 length(readLines("src/imap_socket.c"))                                     # 172
 
 # State of the field: CRAN packages whose title or description mentions mail
-# retrieval (checked 2026-12-24, 26,208 packages). The other match, b64, is a
+# retrieval (checked 2026-12-24). The other match, b64, is a
 # base 64 encoder that names the IMAP alphabet and retrieves no mail.
 db <- tools::CRAN_package_db()
 db$Package[grepl("\\b(IMAP4?|POP3|mailbox|mbox|maildir)\\b",
@@ -27,9 +27,8 @@ grep("Archived on", readLines("https://cran.r-project.org/web/packages/edeR/inde
 jsonlite::fromJSON(
   "https://cranlogs.r-pkg.org/downloads/total/2019-01-01:2026-12-18/mRpostman")$downloads  # 50091
 
-# Research impact: repository creation date and issues (GitHub public API)
+# Research impact: issues (GitHub public API)
 gh <- function(path) jsonlite::fromJSON(paste0("https://api.github.com/", path))
-gh("repos/allanvc/mRpostman")$created_at                                             # 2019-08-14
 gh("search/issues?q=repo:allanvc/mRpostman+type:issue")$total_count                  # 17
 gh("search/issues?q=repo:allanvc/mRpostman+type:issue+-author:allanvc")$total_count  # 16
 

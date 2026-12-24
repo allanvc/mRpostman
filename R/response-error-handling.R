@@ -40,10 +40,11 @@ response_error_handling <- function(error_message, self = NULL) {
 
     stop_server_rejected(server_error)
 
-  } else if (grepl("SSL level failed", error_message)) {
+  } else if (grepl("SSL level failed|STARTTLS not available", error_message)) {
 
     # CURLE_USE_SSL_FAILED: use_ssl = TRUE on an imap:// URL, but the server
-    # does not offer STARTTLS on that port; never fall back to plaintext
+    # does not offer STARTTLS on that port; never fall back to plaintext.
+    # Older libcurl words the error "STARTTLS not available."
     stop_mrp(starttls_unavailable_msg(), "connection_error")
 
   } else if (grepl("grew larger than allowed", error_message)) {

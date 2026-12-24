@@ -7,3 +7,5 @@ src/Makevars
 src/*.o
 src/*.so
 src/*.dll
+src/*.gcda
+src/*.gcno

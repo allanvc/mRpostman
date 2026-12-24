@@ -72,7 +72,7 @@ IMAP is a stateful protocol, and the package keeps that state in one place. An R
 
 The transport is delegated to libcurl through the `curl` package [@curl], which was a trade-off. The package inherits TLS, certificate verification, and the authentication mechanisms, OAuth 2.0 included. In exchange, libcurl treats IMAP as a sequence of independent requests, and its handling of replies differs between versions, some of which cut a long reply line. The package therefore rebuilds every reply in the order in which it was sent and detects a cut line. A search whose reply was cut is repeated in pieces until the result is whole.
 
-Commands such as `IDLE`, which keeps a connection open while the server reports events [@rfc2177], do not fit the request model. For these, a compiled layer of 172 lines of C asks libcurl to open and secure a connection and hands the connection to the package, which conducts the dialogue itself.
+Commands such as `IDLE`, which keeps a connection open while the server reports events [@rfc2177], do not fit the request model. For these, a socket layer of 172 lines of C asks libcurl to open and secure a connection and hands the connection to the package, which conducts the dialogue itself.
 
 The package prefers an error to a result that may be wrong. A reply that arrives without data it announced is an error and is not parsed into a partial result. Optional extensions are checked against the announced capabilities before a command is sent, so an unsupported request fails with a message that names the missing capability. Commands whose repetition would repeat their effect, such as `COPY` and `APPEND`, are not sent again when a failure occurs after the command was sent, because the server may have executed it. `message_text()` locates the text part through the structure that the server reports (`BODYSTRUCTURE`) and decodes it with the transfer encoding [@rfc2045] and the character set declared there.
 
@@ -80,7 +80,7 @@ The test server is a Dovecot container, and the corpus generator records the sen
 
 # Research impact statement
 
-The package has been used in published research. @lohaus2022 analyzed the sender addresses and subject lines of about 28,000 messages sent between 2012 and 2020 to a German mailing list for International Relations scholars. They report that the messages were imported into R and processed with tools for quantitative text analysis, and they cite `mRpostman` among these tools. The package is also used in the chapter on working with e-mail of a book on work automation with R [@tang2026].
+The package has been used in published research. @lohaus2022 analyzed the sender addresses and subject lines of about 28,000 messages sent between 2012 and 2020 to a German mailing list for International Relations scholars. They report that the messages were imported into R and processed with tools for quantitative text analysis, and they cite `mRpostman` among these tools. The chapter on working with e-mail of a book on work automation with R includes `mRpostman`, with example code, among the packages for reading e-mail [@tang2026].
 
 The package is developed in a public repository. The RStudio CRAN mirror recorded 50,091 downloads up to 18 December 2026. Of the 17 issues opened in the repository, 16 were opened by users other than the author.
 

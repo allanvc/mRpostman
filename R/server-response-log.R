@@ -45,7 +45,8 @@ make_debug_function <- function(dbg) {
       dbg$verb <- command_verb(sub("^[A-Za-z0-9]+\\s+", "", sub("\r?\n.*$", "", txt)))
       dbg$n_out <- (if (is.null(dbg$n_out)) 0L else dbg$n_out) + 1L
     } else if (type == 1L) {   # header in: server response line(s)
-      new <- strsplit(txt, "\r?\n")[[1]]
+      # useBytes: a header line may carry undeclared 8-bit bytes
+      new <- strsplit(txt, "\r?\n", useBytes = TRUE)[[1]]
       dbg$lines <- c(dbg$lines, new[nzchar(new)])
       .mR_last_response$lines <- dbg$lines
       dbg$last_in <- Sys.time()

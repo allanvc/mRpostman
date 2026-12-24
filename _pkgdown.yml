@@ -1,5 +1,7 @@
 url: https://allanvc.github.io/mRpostman/
 
+llm-docs: false
+
 template:
   bootstrap: 5
 

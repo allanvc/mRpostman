@@ -25,7 +25,9 @@ Bug fixes:
 New: `ImapCon$message_text()` (the decoded text of each message, located
 through the MIME structure reported by the server), `idle(stop_on = )`,
 and the `encoding` argument of `clean_msg_text()` and
-`decode_mime_text()`. Details in NEWS.md.
+`decode_mime_text()`. A new vignette ("enron") shows a case study; its
+code is not evaluated at build time and it adds no dependency. Details
+in NEWS.md.
 
 ## Test environments
 * local Ubuntu 22.04, R 4.4.1 (R CMD check --as-cran)

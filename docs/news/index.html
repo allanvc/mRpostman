@@ -19,6 +19,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/basics.html">mRpostman basics</a></li>
+    <li><a class="dropdown-item" href="../articles/enron.html">Case study: the Enron corpus over IMAP</a></li>
     <li><a class="dropdown-item" href="../articles/sandbox.html">A reproducible IMAP sandbox with Docker</a></li>
     <li><a class="dropdown-item" href="../articles/xoauth2.0.html">IMAP OAuth2.0 authentication in mRpostman</a></li>
   </ul></li>
@@ -38,7 +39,7 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="3.1.0" id="mrpostman-310-2026-12-19-minor-release">mRpostman 3.1.0 (2026-12-19 minor release)<a class="anchor" aria-label="anchor" href="#mrpostman-310-2026-12-19-minor-release"></a></h2>
+<h2 class="pkg-version" data-toc-text="3.1.0" id="mrpostman-310-2026-12-24-minor-release">mRpostman 3.1.0 (2026-12-24 minor release)<a class="anchor" aria-label="anchor" href="#mrpostman-310-2026-12-24-minor-release"></a></h2>
 <div class="section level3">
 <h3 id="new-features-3-1-0">New features<a class="anchor" aria-label="anchor" href="#new-features-3-1-0"></a></h3>
 <ul><li>
@@ -56,7 +57,7 @@
 <strong><code><a href="../reference/clean_msg_text.html">clean_msg_text()</a></code> and <code><a href="../reference/decode_mime_text.html">decode_mime_text()</a></code> corrupted ordinary text that looks like quoted-printable</strong>: <code>"Use k=20 and n=41 in the model"</code> became <code>"Use k  and nA in the model"</code>. The test that decided whether a text was quoted-printable matched almost any text (digits, capital letters, an equals sign). The transfer encoding is now taken from the <code>encoding</code> argument, or from the <code>Content-Transfer-Encoding</code> header of the text part when the fetched content includes it; only when neither is available is it inferred, and then quoted-printable is assumed only if every <code>=</code> in the text opens a valid escape or a soft line break and at least one of them is a soft line break, an encoded equals sign (<code>=3D</code>), or an encoded non-ASCII byte. A part that declares <code>7bit</code>, <code>8bit</code> or <code>binary</code> is never decoded. Text that is quoted-printable but shows none of these signs (and has no header) is therefore returned as it is: state <code>encoding = "quoted-printable"</code>, or use <code>message_text()</code>, which always knows the encoding.</li>
 <li>Quoted-printable text was decoded one escape code after the other, so an encoded equals sign followed by two hexadecimal digits was decoded twice (<code>=3D41</code> became <code>A</code> instead of <code>=41</code>). The escapes are now reversed in one pass over the bytes.</li>
 <li>
-<strong><code><a href="../reference/clean_msg_text.html">clean_msg_text()</a></code> returned an empty string for the plain-text part of a multipart message</strong>, which is the usual shape of a message with attachments (<code>multipart/mixed</code> holding a <code>multipart/alternative</code>): only a part whose body starts with markup was extracted. The body of a <code>text/plain</code> part is now taken as well. When the part declares quoted-printable, it is decoded before the HTML reader runs, so that the reader sees the markup and not its escapes (<code>href=3D"..."</code>).</li>
+<strong><code><a href="../reference/clean_msg_text.html">clean_msg_text()</a></code> returned an empty string for the plain-text part of a multipart message</strong>, which is the usual shape of a message with attachments (<code>multipart/mixed</code> holding a <code>multipart/alternative</code>): only a part whose body starts with markup was extracted. The body of a <code>text/plain</code> part is now taken as well. When the part declares quoted-printable, it is decoded before the HTML reader runs, so that the reader sees the markup and not its escapes (<code>href=3D"..."</code>). The text is cut at the boundary line whatever the boundary looks like, including those that start with dashes (<code>----=_NextPart_...</code>).</li>
 <li>
 <code><a href="../reference/clean_msg_text.html">clean_msg_text()</a></code> treated any text without a space as base64 and returned bytes of garbage for it (a single word, or <code>"Estat=EDstica"</code>). Such text is now decoded as base64 only when that encoding is declared or stated, or when it is well-formed base64 of at least 16 characters that decodes to printable text.</li>
 <li>
@@ -71,10 +72,16 @@
 <strong><code>list_subscribed_folders()</code> always sent <code>LSUB</code>, which IMAP4rev2 removed.</strong> It now sends <code>LIST (SUBSCRIBED) "" "*"</code> when the server has the extended <code>LIST</code>, and <code>LSUB</code> otherwise. The result is the same on the Dovecot sandbox.</li>
 <li>
 <strong>A search sent without <code>esearch = TRUE</code> returned no ids on a session with IMAP4rev2 enabled.</strong> RFC 9051 has the server answer every <code>SEARCH</code> with an <code>ESEARCH</code> response, whether or not the command asked for it, and the default parser only read the `* SEARCH` line. Both forms are now read, whatever the command asked for.</li>
+<li>
+<code>use_ssl = TRUE</code> on a server without STARTTLS gave a generic “Request error” message on older libcurl (7.81, for one), which words the failure “STARTTLS not available”. The dedicated message is now shown there too. No plaintext login took place in either case.</li>
+<li>A reply line carrying undeclared 8-bit bytes (a raw Latin-1 header, for instance) raised the warnings “unable to translate … to a wide string” and “input string 1 is invalid” from the response log. The log now splits such lines as bytes.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="documentation-3-1-0">Documentation<a class="anchor" aria-label="anchor" href="#documentation-3-1-0"></a></h3>
 <ul><li>
+<strong>New vignette, “Case study: the Enron corpus over IMAP”</strong> (<code><a href="../articles/enron.html">vignette("enron")</a></code>): a subset of the Enron corpus is loaded into the sandbox with <code><a href="../reference/enron_sandbox.html">enron_sandbox()</a></code>, searched on the server, fetched into a data frame and analyzed (sentiment by month and the communication network). The numbers and figures of the vignette come from <code>inst/scripts/enron_case_study.R</code>, which any user can run against the sandbox.</li>
+<li>The repository now has the GPL-3 text in <code>LICENSE.md</code> (the license itself did not change).</li>
+<li>
 <strong>The README and the package description no longer say that every capability registered with IANA is covered.</strong> A new README section, “Coverage of the IANA capability registry”, compares the package by name with the 78 entries the registry had on 2026-12-19: the capabilities with a method or an argument, those covered without a dedicated method, and those not covered (<code>LOGIN-REFERRALS</code>, <code>MAILBOX-REFERRALS</code>, <code>LIST-METADATA</code>, <code>URL-PARTIAL</code>, <code>URLAUTH=BINARY</code>, <code>UTF8=ONLY</code>, the obsolete <code>UTF8=</code> variants, and the announcement-only <code>I18NLEVEL=1</code>, <code>IMAPSIEVE=</code>, <code>INPROGRESS</code>, <code>JMAPACCESS</code>, <code>MESSAGELIMIT=</code>, <code>SAVELIMIT=</code>, <code>QUOTASET</code>, which the package does not read).</li>
 <li>New <code>.github/CONTRIBUTING.md</code>: how to report a problem, how the code and the tests are organized, how to run the tests against the Docker sandbox, and what to expect in terms of support. The README links to it.</li>
 <li>
@@ -141,7 +148,7 @@
 <li><p>14 criterion constructors called the argument checker positionally, silently disabling all validation (e.g. <code>before(42)</code> was accepted); <code>use_uid</code> was likewise never validated in the flag operations. All calls are named now.</p></li>
 <li><p>The server-error log was a package-level global shared by every connection in the session, so one connection’s <code>NO</code> reply could be attributed to another’s failure; error reporting now reads the calling connection’s own log.</p></li>
 <li><p>A duplicate definition of the message-deletion internal (two files defining the same function with different signatures) was removed.</p></li>
-<li><p>The raw socket layer now uses <code>poll()</code> instead of <code>select()</code> (undefined behavior for file descriptors above 1024), honors <code>timeout &lt;= 0</code> as “no limit” instead of failing immediately, and checks for user interrupts while waiting, so a wedged server no longer makes the R session uninterruptible.</p></li>
+<li><p>The raw socket layer now uses <code>poll()</code> instead of <code><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select()</a></code> (undefined behavior for file descriptors above 1024), honors <code>timeout &lt;= 0</code> as “no limit” instead of failing immediately, and checks for user interrupts while waiting, so a wedged server no longer makes the R session uninterruptible.</p></li>
 <li><p>Documentation corrected where it contradicted the code: <code>keep_in_mem</code> (default is <code>TRUE</code>, not <code>FALSE</code>) and the polarity of <code>mute</code> in the four fetch methods, the return value of <code><a href="https://rdrr.io/r/base/search.html" class="external-link">search()</a></code>, and two parameters documented on <code>fetch_metadata()</code> that do not exist. The criterion constructors now document their return value.</p></li>
 </ul></div>
 </div>

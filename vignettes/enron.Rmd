@@ -1,0 +1,158 @@
+---
+title: "Case study: the Enron corpus over IMAP"
+output:
+  rmarkdown::html_vignette:
+    toc: yes
+vignette: >
+  %\VignetteIndexEntry{Case study: the Enron corpus over IMAP}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r config, include = FALSE, eval = TRUE}
+knitr::opts_chunk$set(eval = FALSE, comment = "#>")
+knitr::read_chunk(local({
+  f <- system.file("scripts", "enron_case_study.R", package = "mRpostman")
+  if (nzchar(f)) f else file.path("..", "inst", "scripts", "enron_case_study.R")
+}))
+res <- readRDS("enron-results.rds")
+num <- function(x) format(x, big.mark = ",")
+month_name <- function(d) format(as.Date(d), "%B %Y")
+# the sentences on the two rankings below state these facts
+stopifnot(!(names(res$out_degree)[1] %in% names(res$out_degree20)),
+          names(res$out_degree)[2] %in% names(res$out_degree20))
+```
+
+## Introduction
+
+This vignette follows one analysis from raw public e-mail to two figures, with every message passing through an IMAP server. A subset of the Enron corpus is loaded into the Docker sandbox of the package, searched on the server, fetched and decoded into a data frame, and then handed to ordinary text-mining and network packages. The point is the path and not the findings: each step is a call that works in the same way on a live account, and any reader can repeat the whole run from public data.
+
+The Enron corpus (Klimt and Yang, 2004) holds about half a million messages of roughly 150 employees of the company, made public during the investigation that followed its collapse in 2001 and distributed by Carnegie Mellon University as one file per message.
+
+None of the code below runs when the package is built, because it needs the sandbox container and a download of 423 MB. The numbers, the table and the figures come from one run of the script shipped with the package, whose chunks are the code shown here. That run used `mRpostman` `r res$versions[["mRpostman"]]` with libcurl `r res$versions[["libcurl"]]` on `r res$run_date`. To repeat it, start the sandbox as the `sandbox` vignette describes and run:
+
+```{r}
+script <- system.file("scripts", "enron_case_study.R", package = "mRpostman")
+system2("Rscript", c(script, "enron-output", "enron"))
+```
+
+The second argument is the user name on the sandbox. The server keeps one mailbox per user name, so a name that was used before would add the messages to those already there.
+
+## Loading the corpus into the server
+
+```{r setup}
+```
+
+`enron_sandbox()` downloads the corpus once, with the consent of the user, and caches it under `tools::R_user_dir()`. It then selects messages by mailbox owner, folder name and date, and uploads each selected file with the package's own `APPEND` implementation, one server folder per owner. The selection below takes the sent-mail folders, which are the default, of three people: Vince Kaminski, who led the research group, and the two chief executives of the period, Kenneth Lay and Jeffrey Skilling.
+
+```{r ingest}
+```
+
+The call returns a manifest with one row per selected file. In this run `r num(res$n_ingested)` of the `r num(res$n_selected)` selected messages (`r sprintf("%.1f", res$mb_ingested)` MB) were uploaded in `r sprintf("%.0f", res$t_ingest)` seconds.
+
+```{r, eval = TRUE, echo = FALSE}
+knitr::kable(res$ingest_table,
+             col.names = c("Mailbox owner", "Messages", "Size (MB)",
+                           "Earliest date", "Latest date"),
+             caption = "The Enron subset uploaded to the sandbox, by mailbox owner.")
+```
+
+The manifest is also the record against which the server is checked. For each folder, the number of messages that the server counts must equal the number of files that the manifest marks as uploaded.
+
+```{r check}
+```
+
+## Searching on the server
+
+With the messages on the server, a search transfers identifiers and no message content. In the folder of Kaminski, which holds `r num(res$kaminski_all)` messages, the two searches below return `r num(res$q4_2001)` messages sent in the last quarter of 2001 and `r num(res$sec_mentions)` messages that contain the string SEC.
+
+```{r search}
+```
+
+The search for every message of a folder returns thousands of identifiers in one reply line. Since version 3.1.0 the package returns the complete result whatever the libcurl version, so no buffer size has to be set for it.
+
+## From the server to a data frame
+
+The analysis needs the sender, the recipients, the date, the subject and the text of each message. The function below fetches the headers and the text of one folder. A header field may be folded over several lines, so the header is unfolded before a field is read; otherwise a long recipient list would be cut at its first line.
+
+```{r fetch}
+```
+
+The three folders, `r num(res$n_fetched)` messages, were fetched and decoded in `r sprintf("%.0f", res$t_fetch)` seconds. Two filters follow. The first keeps the messages whose `Date` header can be read and falls inside the window, `r num(res$n_dated)` of them. The second removes repeated copies, because the corpus keeps several sent folders for one person and the same message often sits in more than one of them. One copy of each message is kept, which leaves `r num(res$n_distinct)` distinct messages and removes `r num(res$n_dated - res$n_distinct)` copies.
+
+```{r corpus}
+```
+
+```{r, eval = TRUE, echo = FALSE}
+print(res$corpus_head, row.names = FALSE)
+```
+
+From here on the code no longer uses `mRpostman`. The data frame is the place where the package hands the material to other tools.
+
+## Sentiment by month
+
+The text of each message is split into words with `tidytext`, stop words are removed, and the remaining words are matched with the Bing opinion lexicon. Net sentiment for a month is the difference between the positive and the negative matches divided by their sum.
+
+```{r sentiment}
+```
+
+```{r sentiment-figure}
+```
+
+```{r, eval = TRUE, echo = FALSE, out.width = "100%", fig.alt = "Line chart of monthly net sentiment in the subset, with three dashed vertical lines for the resignation of Skilling, the earnings restatement and the bankruptcy filing.", fig.cap = "Monthly net sentiment (Bing lexicon) in the subset. Dashed lines mark the resignation of Skilling (August 2001), the earnings restatement (October 2001) and the bankruptcy filing (December 2001)."}
+knitr::include_graphics("figures/enron/sentiment.png")
+```
+
+```{r, eval = TRUE, include = FALSE}
+s <- res$sentiment
+```
+
+Over the `r nrow(s)` months of the window, net sentiment is highest in `r month_name(s$month[which.max(s$net)])` (`r sprintf("%.2f", max(s$net))`) and lowest in `r month_name(s$month[which.min(s$net)])` (`r sprintf("%.2f", min(s$net))`). Two limits apply to any reading of the curve. The table of the uploaded subset shows that most of the messages come from one mailbox, so the series describes the outgoing mail of its owner more than the mood of the company. A general opinion lexicon applied to business mail also scores formulaic wording, whatever the intention of the writer.
+
+## The communication network
+
+The sender and the recipients of each message define a directed graph in which an edge carries the number of messages sent from one address to another.
+
+```{r network}
+```
+
+The graph has `r num(res$n_addresses)` addresses and `r num(res$n_pairs)` sender and recipient pairs. The addresses that write to the largest number of distinct recipients are listed below.
+
+```{r, eval = TRUE, echo = FALSE}
+knitr::kable(data.frame(address = names(res$out_degree),
+                        recipients = as.integer(res$out_degree)),
+             col.names = c("Sender address", "Distinct recipients"),
+             caption = "Senders by number of distinct recipients (all messages).")
+```
+
+A single message addressed to a long list adds many recipients at once. To see how much of the ranking depends on such messages, the count is repeated without the `r num(res$n_mass)` messages that have more than 20 recipients.
+
+```{r, eval = TRUE, echo = FALSE}
+knitr::kable(data.frame(address = names(res$out_degree20),
+                        recipients = as.integer(res$out_degree20)),
+             col.names = c("Sender address", "Distinct recipients"),
+             caption = "Senders by number of distinct recipients, without the messages sent to more than 20 addresses.")
+```
+
+The two rankings differ at the top. The address in the first place of the full ranking, `r names(res$out_degree)[1]` with `r num(res$out_degree[[1]])` recipients, is absent from the first eight places of the second, and the address in the second place, `r names(res$out_degree)[2]`, falls from `r num(res$out_degree[[2]])` to `r num(res$out_degree20[[names(res$out_degree)[2]]])` recipients. Most of their recipients therefore come from a few messages sent to long lists. The tables also show that one person may write from several addresses, as the three Kaminski addresses do, and joining them is left to the analyst. The `custodian` column of the manifest gives the mailbox owner for that purpose.
+
+The figure keeps only the pairs that exchanged at least `r res$min_weight` messages and draws the largest connected component of that graph, `r num(res$n_recurring)` addresses.
+
+```{r network-figure}
+```
+
+```{r, eval = TRUE, echo = FALSE, out.width = "100%", fig.alt = "Network diagram of the addresses connected by at least three messages. The few sender addresses are drawn in blue and the recipients in grey, and node size grows with the number of recipients.", fig.cap = "Recurring correspondence in the subset: addresses connected by at least three messages. Sender addresses are blue, node size is the number of distinct recipients, and the ten senders with most recipients are labeled."}
+knitr::include_graphics("figures/enron/network.png")
+```
+
+## Cleaning up
+
+The mailbox of the user name lives inside the container and disappears with it.
+
+```{bash}
+docker rm -f mrpostman-sandbox
+```
+
+## Reference
+
+Klimt, B. and Yang, Y. (2004). The Enron Corpus: A New Dataset for Email Classification Research. In *Machine Learning: ECML 2004*, Lecture Notes in Computer Science 3201, 217-226. Springer. <https://doi.org/10.1007/978-3-540-30115-8_22>

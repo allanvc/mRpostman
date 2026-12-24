@@ -1,7 +1,9 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://allanvc.github.io/mRpostman/404.html</loc></url>
 <url><loc>https://allanvc.github.io/mRpostman/CONTRIBUTING.html</loc></url>
+<url><loc>https://allanvc.github.io/mRpostman/LICENSE.html</loc></url>
 <url><loc>https://allanvc.github.io/mRpostman/articles/basics.html</loc></url>
+<url><loc>https://allanvc.github.io/mRpostman/articles/enron.html</loc></url>
 <url><loc>https://allanvc.github.io/mRpostman/articles/index.html</loc></url>
 <url><loc>https://allanvc.github.io/mRpostman/articles/sandbox.html</loc></url>
 <url><loc>https://allanvc.github.io/mRpostman/articles/xoauth2.0.html</loc></url>

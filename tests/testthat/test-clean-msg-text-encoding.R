@@ -86,3 +86,16 @@ test_that("the plain-text part of a message with an attachment is not returned e
   expect_match(out, paste0("Ol", intToUtf8(0xE1), " mundo, k=20 e uma linha dobrada."), fixed = TRUE)
   expect_false(grepl("Content-Type", out, fixed = TRUE))
 })
+
+test_that("a boundary that starts with dashes leaves nothing behind the plain-text part", {
+  for (b in c("b1", "----=_NextPart_000_0012", "------------050607080901", "000000000000a1b2c3")) {
+    msg <- paste0(
+      "--", b, "\r\nContent-Type: text/plain; charset=utf-8\r\n",
+      "Content-Transfer-Encoding: 7bit\r\n\r\n",
+      "Hello world, this is the body.\r\n--", b, "\r\n",
+      "Content-Type: application/pdf; name=\"a.pdf\"\r\n",
+      "Content-Transfer-Encoding: base64\r\n\r\nJVBERi0x\r\n--", b, "--\r\n")
+    out <- clean_msg_text(list(msg))[[1]]
+    expect_identical(trimws(out), "Hello world, this is the body.", info = b)
+  }
+})

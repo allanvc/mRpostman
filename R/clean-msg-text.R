@@ -120,7 +120,7 @@ clean_msg_text <- function(msg_list, encoding = NULL) {
           # what follows the blank line closing the part headers, up to the
           # boundary on which the match ends
           body <- sub("(?s)^.*?\r\n\r\n", "", full_text, perl = TRUE)
-          msg <- sub("(?s)\r?\n?--.$", "", body, perl = TRUE)
+          msg <- sub("(?s)\r?\n--[^\r\n]*$", "", body, perl = TRUE)
         }
 
       }
