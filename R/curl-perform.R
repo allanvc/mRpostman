@@ -94,7 +94,7 @@ curl_perform <- function(url, handle, self) {
 }
 
 # Did libcurl discard part of a response line of the last command sent? Old
-# versions (before 8.7) do so, silently, for a line longer than the receive
+# versions (before 8.6) do so, silently, for a line longer than the receive
 # buffer: the debug callback sees the note they leave.
 debug_stripped <- function(self) {
   q <- self$con_debug

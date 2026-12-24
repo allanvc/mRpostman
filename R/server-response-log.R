@@ -30,7 +30,7 @@ make_debug_function <- function(dbg) {
       dbg$epoch <- (if (is.null(dbg$epoch)) 0L else dbg$epoch) + 1L
     }
     if (type == 0L && grepl("Excessive server response line length", txt, fixed = TRUE)) {
-      # libcurl before 8.7 keeps the first bytes of a response line longer
+      # libcurl before 8.6 keeps the first bytes of a response line longer
       # than its buffer and discards the rest, with this note as the only
       # trace (later versions fail with CURLE_TOO_LARGE instead)
       dbg$stripped <- TRUE

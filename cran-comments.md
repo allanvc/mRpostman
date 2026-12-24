@@ -7,7 +7,7 @@ argument.
 Bug fixes:
 
 - Searches matching thousands of messages came back incomplete, without
-  a warning, on libcurl older than 8.7 (the system libcurl of Ubuntu
+  a warning, on libcurl older than 8.6 (the system libcurl of Ubuntu
   22.04 and 24.04): those versions discard part of a response line
   longer than the receive buffer. The package now detects this and
   repeats the search in a form whose reply fits. Verified with libcurl

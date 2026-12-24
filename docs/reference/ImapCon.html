@@ -2646,10 +2646,11 @@ will be executed using the previously selected mail folder name.</p></dd>
       <dt><code>items</code></dt>
 <dd><p>A <code>character</code> vector with the status data items to
 request. Must be a subset of <code>"MESSAGES"</code>, <code>"RECENT"</code>,
-<code>"UIDNEXT"</code>, <code>"UIDVALIDITY"</code>, and <code>"UNSEEN"</code>, plus the extension items
-<code>"SIZE"</code> (STATUS=SIZE, RFC 8438) and <code>"HIGHESTMODSEQ"</code>
-(CONDSTORE, RFC 7162), which require the corresponding capability. Default is
-all of them.</p></dd>
+<code>"UIDNEXT"</code>, <code>"UIDVALIDITY"</code>, and <code>"UNSEEN"</code>, plus the items
+<code>"DELETED"</code> (IMAP4rev2, RFC 9051), <code>"SIZE"</code> (STATUS=SIZE,
+RFC 8438, part of IMAP4rev2) and <code>"HIGHESTMODSEQ"</code> (CONDSTORE,
+RFC 7162), which require the corresponding capability. Default is
+the first five.</p></dd>
 
       <dt><code>retries</code></dt>
 <dd><p>Number of attempts to connect and execute the command.

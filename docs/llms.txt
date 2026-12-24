@@ -377,7 +377,7 @@ needed.
 
   - *long search results*: libcurl does not accept a response line of
     unlimited length, and a `SEARCH` that matches many thousands of
-    messages is answered in one line. Before version 8.7 libcurl
+    messages is answered in one line. Before version 8.6 libcurl
     [silently discards part of such a
     line](https://curl.se/docs/knownbugs.html#IMAP_SEARCH_ALL_truncated_respon);
     later versions fail instead. Since 3.1.0 `mRpostman` detects both

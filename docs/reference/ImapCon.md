@@ -2882,9 +2882,10 @@ Request the status of a mail folder without selecting it. Unlike
     
     A `character` vector with the status data items to request. Must be
     a subset of `"MESSAGES"`, `"RECENT"`, `"UIDNEXT"`, `"UIDVALIDITY"`,
-    and `"UNSEEN"`, plus the extension items `"SIZE"` (STATUS=SIZE, RFC
-    8438) and `"HIGHESTMODSEQ"` (CONDSTORE, RFC 7162), which require the
-    corresponding capability. Default is all of them.
+    and `"UNSEEN"`, plus the items `"DELETED"` (IMAP4rev2, RFC 9051),
+    `"SIZE"` (STATUS=SIZE, RFC 8438, part of IMAP4rev2) and
+    `"HIGHESTMODSEQ"` (CONDSTORE, RFC 7162), which require the
+    corresponding capability. Default is the first five.
 
   - `retries`:
     

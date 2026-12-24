@@ -48,7 +48,7 @@ response_error_handling <- function(error_message, self = NULL) {
 
   } else if (grepl("grew larger than allowed", error_message)) {
 
-    # libcurl >= 8.7 (CURLE_TOO_LARGE): one response line exceeded what
+    # libcurl >= 8.6 (CURLE_TOO_LARGE): one response line exceeded what
     # libcurl accepts, typically the id list of a SEARCH matching many
     # thousands of messages; retrying cannot help, but ESEARCH can
     stop_mrp(paste0("The response is larger than libcurl accepts in one line ",

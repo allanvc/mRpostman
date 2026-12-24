@@ -432,7 +432,7 @@ search returns 10000 results, it is better to have condensed groups such
 as `1:10, 12, 23:27, ...` instead of a sequence of `1, 2, 3, 4, 5, 6,
 ..., 10, 12, 23, 24, 25, ...`. A `SEARCH` that matches many thousands of
 messages is answered in one very long line, which libcurl does not
-accept (versions before 8.7 silently discard part of it, later versions
+accept (versions before 8.6 silently discard part of it, later versions
 fail). Since 3.1.0 the package detects both cases and repeats the search
 in a form whose reply fits, the condensed ESEARCH form when the server
 offers it and ranges of ids otherwise, so the result is complete with or

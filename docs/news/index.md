@@ -38,7 +38,7 @@
 ### Bug fixes
 
   - **Searches matching thousands of messages came back incomplete,
-    without any warning, on libcurl older than 8.7** (the system libcurl
+    without any warning, on libcurl older than 8.6** (the system libcurl
     of Ubuntu 22.04 and 24.04, among others). A `SEARCH` is answered in
     a single line listing every id, and those libcurl versions keep the
     first bytes and the end of a response line longer than the receive
@@ -52,7 +52,7 @@
     the condensed line is still too long) the same search restricted to
     ranges of ids, halved until every reply arrives whole. The complete
     result is returned, with or without `esearch = TRUE` and whatever
-    the `buffersize`. The same recovery now also applies on libcurl 8.7
+    the `buffersize`. The same recovery now also applies on libcurl 8.6
     and later, where such a search used to fail with
     `mRpostman_response_too_large`. For every other command, a reply
     that libcurl cut raises that classed error instead of being parsed
@@ -117,6 +117,21 @@
     the server can return; an extension attribute that is asked for by
     name on a server without it is still an error. Found with the live
     Gmail tests.
+  - **On a server that advertises `IMAP4rev2` without listing the
+    extensions that IMAP4rev2 includes, the methods for those extensions
+    were refused by the capability check.** RFC 9051 made `NAMESPACE`,
+    `UNSELECT`, `UIDPLUS`, `ESEARCH`, `SEARCHRES`, `ENABLE`, `IDLE`,
+    `SASL-IR`, `LIST-EXTENDED`, `LIST-STATUS`, `MOVE`, `LITERAL-` and
+    `STATUS=SIZE` part of the base protocol, and such a server need not
+    announce them one by one. The check now takes them as present when
+    `IMAP4rev2` is announced.
+  - **`status()` did not accept the `DELETED` item of IMAP4rev2** (RFC
+    9051, section 6.3.11). It is now accepted on servers that announce
+    `IMAP4rev2`.
+  - **`list_subscribed_folders()` always sent `LSUB`, which IMAP4rev2
+    removed.** It now sends `LIST (SUBSCRIBED) "" "*"` when the server
+    has the extended `LIST`, and `LSUB` otherwise. The result is the
+    same on the Dovecot sandbox.
   - **A search sent without `esearch = TRUE` returned no ids on a
     session with IMAP4rev2 enabled.** RFC 9051 has the server answer
     every `SEARCH` with an `ESEARCH` response, whether or not the
@@ -234,7 +249,7 @@ CRAN release: 2026-11-06
     answer in a single untagged line carrying every id (RFC 5256 has no
     ESEARCH-style condensed form), and in a folder with tens of
     thousands of messages that line exceeds what libcurl accepts
-    (`CURLE_TOO_LARGE`, libcurl \>= 8.7; the old error message even
+    (`CURLE_TOO_LARGE`, libcurl \>= 8.6; the old error message even
     suggested `esearch = TRUE`, which these methods do not have). When
     this happens the command is now re-issued once, transparently, on
     the raw-socket connection that `idle()` and `append_msgs()` already

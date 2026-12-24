@@ -93,7 +93,7 @@ execute_search <- function(self, url, handle, customrequest, esearch, retries) {
   }
 
   if (identical(response, too_large) || isTRUE(response$stripped)) {
-    # the id line is longer than libcurl accepts. Before 8.7 libcurl keeps
+    # the id line is longer than libcurl accepts. Before 8.6 libcurl keeps
     # the start and the end of the line and discards the middle, so the ids
     # in hand are a fraction of the result; later versions fail instead
     # (CURLE_TOO_LARGE). Either way the search is repeated in a form whose
@@ -142,7 +142,7 @@ parse_search_response <- function(content, esearch = FALSE) {
 
 #' Repeat a search whose reply libcurl cut, in a form that fits (INTERNAL HELPER)
 #'
-#' libcurl before 8.7 discards the middle of a response line longer than its
+#' libcurl before 8.6 discards the middle of a response line longer than its
 #' receive buffer, and a \code{* SEARCH} line listing thousands of ids is
 #' such a line. Two forms of the same search keep the reply short. With
 #' \code{ESEARCH} (RFC 4731) the server condenses the ids into ranges. When
