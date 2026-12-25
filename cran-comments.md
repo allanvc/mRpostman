@@ -31,8 +31,8 @@ in NEWS.md.
 
 ## Test environments
 * local Ubuntu 22.04, R 4.4.1 (R CMD check --as-cran)
-* Github Actions (macOS, Windows, Ubuntu devel/release/oldrel-1): to be
-  run on the release commit before submission
+* Github Actions (macOS release, Windows release, Ubuntu devel, release
+  and oldrel-1): R CMD check passed on all five
 
 ## R CMD check results
 The local check gives 1 WARNING and 1 NOTE that belong to the local
