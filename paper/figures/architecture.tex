@@ -18,8 +18,8 @@
   sub/.style={text width=3.7cm, font=\sffamily\footnotesize, text=black!75, inner sep=2pt},
   msg/.style={-{Stealth[length=2.4mm]}, very thick},
   ret/.style={-{Stealth[length=2.4mm]}, very thick, densely dashed},
-  mlab/.style={font=\ttfamily\footnotesize, fill=white, inner sep=2pt},
-  slab/.style={font=\sffamily\footnotesize\itshape, text=black!60, fill=white, inner sep=2pt},
+  mlab/.style={font=\ttfamily\small, fill=white, inner sep=2pt},
+  slab/.style={font=\sffamily\small\itshape, text=black!60, fill=white, inner sep=2pt},
   life/.style={densely dotted, black!40, thick}]
 
   \node[head, draw=black!60, fill=black!6]   (Lus) at (-7.6, 0) {Script};
@@ -30,7 +30,7 @@
 
   \node[sub, below=0.06cm of Lco] {R6 session object with the\\ connection, selected folder,\\ announced capabilities, and\\ 105 public methods};
   \node[sub, below=0.06cm of Lpu] {query translation,\\ search criteria,\\ parsers, decoders};
-  \node[sub, below=0.06cm of Lcu] {TLS and certificate\\ verification for every\\ connection};
+  \node[sub, below=0.06cm of Lcu] {connection to the server,\\ with TLS and certificate\\ verification when enabled};
   \node[sub, below=0.06cm of Lsv] {a mail provider, or the\\ test server of the package};
 
   \foreach \l/\ystart in {Lus/-0.5, Lco/-1.9, Lpu/-1.55, Lcu/-1.55, Lsv/-1.2}
