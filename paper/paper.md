@@ -48,11 +48,11 @@ One message matches, and the seed fixes the corpus, so every run of these lines 
 
 # Statement of need
 
-Studies of communication networks, of organizational language, and of mailing-list communities use e-mail as data. Each such study begins with a retrieval step that decides which messages enter the data set. That step is hard for another researcher to repeat, because a mailbox is private and its contents change as mail arrives and is deleted. It is also hard to verify, because without a mailbox of known contents the researcher who wrote the code has nothing against which to check that it selected the intended messages.
+Studies of communication networks, of organizational language, and of mailing-list communities use e-mail as data, and each begins by retrieving messages from a mail server. IMAP is the protocol that mail servers offer for that purpose, whichever provider runs them. A researcher who works in R therefore needs a client that issues every command of the protocol, so that the same code reaches any mailbox and no step is left to another language.
 
-`mRpostman` makes that step repeatable and verifiable for researchers and analysts who work in R. The expected result of a search on the synthetic corpus is known before the code runs, and code developed on the test server runs on a live account with only the connection settings changed.
+`mRpostman` issues the 28 commands of IMAP4rev2 and the 25 commands of IMAP4rev1, and it speaks the protocol directly, so it is not tied to one provider. A researcher writes a search as an R expression, as in the example above, without the syntax of the protocol, and receives the results as vectors and data frames. Search, sorting, and counting are left to the server, because a mailbox can hold more than a hundred thousand messages of which a study needs a few thousand.
 
-On a live account the retrieval step has further requirements. The package speaks the protocol directly, so it is not tied to one provider. It leaves search, sorting, and counting to the server, because a mailbox can hold more than a hundred thousand messages of which a study needs a few thousand.
+The package also makes the retrieval step repeatable, because the expected result of a search on the synthetic corpus is known before the code runs, and code developed on the test server runs on a live account with only the connection settings changed.
 
 # State of the field
 
@@ -64,7 +64,7 @@ Version 1.1.0 of the package was described by @quadros2024jors as a client for r
 
 # Software design
 
-IMAP is a stateful protocol, and the package keeps that state in one place. An R6 class [@R6], `ImapCon`, holds what the protocol keeps per connection: the authenticated session, the selected folder, and the capabilities that the server announced. Its 105 public methods cover the 28 commands that RFC 9051 defines for IMAP4rev2, some of which, such as `LOGIN`, are sent when a connection opens. The functions that compose search criteria and decode replies hold no state, so they are tested with text alone.
+IMAP is a stateful protocol, and the package keeps that state in one place. An R6 class [@R6], `ImapCon`, holds what the protocol keeps per connection: the authenticated session, the selected folder, and the capabilities that the server announced. Its 105 public methods cover the commands of both revisions of the protocol, some of which, such as `LOGIN`, are sent when a connection opens. The functions that compose search criteria and decode replies hold no state, so they are tested with text alone.
 
 ![Path of the `query()` call of the Summary example on the test server. Solid arrows are calls and dashed arrows are returns. Monospaced labels show what is passed at a step, and italic labels describe a step.\label{fig:architecture}](figures/architecture.png)
 

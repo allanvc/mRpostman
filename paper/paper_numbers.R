@@ -49,3 +49,12 @@ src <- unlist(lapply(list.files("R", full.names = TRUE), readLines))
 # LOGIN and STARTTLS are sent by libcurl (username/password and use_ssl options)
 setdiff(cmds[!vapply(cmds, function(k) any(grepl(paste0("\\b", k, "\\b"), src)), TRUE)],
         c("LOGIN", "STARTTLS"))                                            # character(0)
+
+# Statement of need: the 25 commands of RFC 3501, section 6 (6.1.1 to 6.4.8),
+# which are those above without ENABLE, NAMESPACE, IDLE, UNSELECT and MOVE,
+# plus CHECK and LSUB
+cmds1 <- c(setdiff(cmds, c("ENABLE", "NAMESPACE", "IDLE", "UNSELECT", "MOVE")),
+           "CHECK", "LSUB")
+length(cmds1)                                                              # 25
+setdiff(cmds1[!vapply(cmds1, function(k) any(grepl(paste0("\\b", k, "\\b"), src)), TRUE)],
+        c("LOGIN", "STARTTLS"))                                            # character(0)
