@@ -44,13 +44,13 @@ str(txt, vec.len = 1, nchar.max = 60)
 #>  $ text    : chr "Thanks for the quick turnaround on the last"| __truncated__
 ```
 
-One message of the 200 satisfies the three conditions, and because the seed fixes the corpus, these lines return the same row whenever they are run on an empty mailbox.
+One message satisfies the three conditions, and because the seed fixes the corpus, these lines return the same row on any empty mailbox.
 
 # Statement of need
 
 Studies of communication networks, of organizational language, and of mailing-list communities use e-mail as data, and each begins by retrieving messages from a mail server. IMAP is the protocol that mail servers offer for that purpose, whichever provider runs them. A researcher who works in R therefore needs a client that issues every command of the protocol, so that the same code reaches any mailbox and no step is left to another language.
 
-`mRpostman` issues the 28 commands of IMAP4rev2 and the 25 commands of IMAP4rev1, and it speaks the protocol directly, so it is not tied to one provider. A researcher writes a search as an R expression, as in the example above, without the syntax of the protocol, and receives the results as vectors and data frames. Search, sorting, and counting are left to the server, so a study that needs part of a large mailbox transfers only that part.
+`mRpostman` issues the 28 commands of IMAP4rev2 and the 25 commands of IMAP4rev1, and it speaks the protocol directly, so it is not tied to one provider. The search expressions of the Summary spare the researcher the syntax of the protocol, and results arrive as vectors and data frames. Search, sorting, and counting are left to the server, so a study that needs part of a large mailbox transfers only that part.
 
 The package also makes the retrieval step repeatable, because the expected result of a search on the synthetic corpus is known before the code runs. Code developed on the test server then runs on a live account with only the connection settings changed.
 
@@ -84,7 +84,7 @@ The package has been used in published research by @lohaus2022, who analyzed the
 
 The package is developed in a public repository, where 16 of the 17 issues were opened by users other than the author, and the RStudio CRAN mirror recorded 50,091 downloads up to 18 December 2026. The team that maintains CRAN has used the package since late 2023 to extract reported issues from its e-mail (personal communication), and the changelog of version 1.1.2 records a correction that the team proposed. A multinational company has used the package since 2020, at first in a pipeline that reads data files sent to a corporate mailbox as e-mail attachments (personal communication).
 
-Work on the package has also produced contributions to the software it depends on. A correction to the handling of response headers was merged into the `curl` package (pull request 452 of jeroen/curl). A change to the way libcurl delivers large `SEARCH` replies (pull request 22436 of curl/curl) and a report on its handling of `FETCH` replies (issue 23693) are open in the libcurl project.
+Work on the package has also produced contributions to the software it depends on. A correction to the handling of response headers was merged into the `curl` package (jeroen/curl#452). A change to the way libcurl delivers large `SEARCH` replies (curl/curl#22436) and a report on its handling of `FETCH` replies (curl/curl#23693) are open in the libcurl project.
 
 # AI usage disclosure
 
