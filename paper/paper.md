@@ -88,6 +88,6 @@ Work on the package has also produced contributions to the software it depends o
 
 # AI usage disclosure
 
-No generative AI tools were used in the development of the software, in the writing of this manuscript, or in the preparation of supporting materials.
+Claude Code (Anthropic) was used to review the code of the package and to search for errors in it. The author reviewed and tested every resulting change.
 
 # References
